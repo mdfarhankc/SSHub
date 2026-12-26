@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Icon + uppercase label used to head a group of fields or settings.
 class SectionHeader extends StatelessWidget {

@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/auth/reveal_guard.dart';
 import 'package:sshub/core/responsive/responsive.dart';
 import 'package:sshub/core/shortcuts/app_shortcuts.dart';
@@ -22,9 +22,10 @@ import 'package:sshub/features/snippets/presentation/pages/snippets_page.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
 import 'package:sshub/features/ssh/presentation/cubit/hidden_servers_cubit.dart';
-import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
+import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/pages/workspace_page.dart';
 import 'package:sshub/features/ssh/presentation/widgets/home_header.dart';
+import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_card.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_dialog.dart';
 import 'package:sshub/features/workflows/presentation/pages/workflows_page.dart';
@@ -160,7 +161,6 @@ class _HomePageState extends State<HomePage> {
         .settings
         .shortcutOverrides;
     final servers = context.read<ServerListBloc>().state.servers;
-    final sessions = context.read<WorkspaceSessionsCubit>();
 
     final commands = <PaletteCommand>[
       for (final entry in _actionHandlers(context).entries)
@@ -178,7 +178,7 @@ class _HomePageState extends State<HomePage> {
           hint: "${s.username}@${s.host}",
           icon: LucideIcons.terminal,
           onRun: () {
-            sessions.openTerminal(s);
+            if (!openServerTab(context, s, WorkspaceKind.terminal)) return;
             Navigator.pushNamed(context, WorkspacePage.route);
           },
         ),
@@ -187,7 +187,7 @@ class _HomePageState extends State<HomePage> {
           hint: "${s.username}@${s.host}",
           icon: LucideIcons.folderOpen,
           onRun: () {
-            sessions.openFiles(s);
+            if (!openServerTab(context, s, WorkspaceKind.files)) return;
             Navigator.pushNamed(context, WorkspacePage.route);
           },
         ),

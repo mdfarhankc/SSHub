@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/features/help/presentation/pages/help_page.dart';
 import 'package:sshub/features/onboarding/presentation/pages/onboarding_page.dart';

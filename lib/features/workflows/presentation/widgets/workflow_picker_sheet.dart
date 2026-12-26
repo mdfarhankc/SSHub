@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/features/workflows/domain/entities/workflow.dart';
 import 'package:sshub/features/workflows/presentation/bloc/workflow_list_bloc.dart';
 import 'package:sshub/features/workflows/presentation/pages/workflows_page.dart';

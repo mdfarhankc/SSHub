@@ -24,7 +24,9 @@ import 'package:sshub/features/ssh/data/repositories/ssh_connection_repository_i
 import 'package:sshub/features/ssh/data/repositories/ssh_repository_impl.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_repository.dart';
+import 'package:sshub/features/ssh/domain/services/login_prompter.dart';
 import 'package:sshub/features/ssh/domain/usecases/connect_to_server.dart';
+import 'package:sshub/features/ssh/presentation/services/dialog_login_prompter.dart';
 import 'package:sshub/features/workflows/data/datasources/workflow_datasource.dart';
 import 'package:sshub/features/workflows/data/datasources/workflow_local_datasource.dart';
 import 'package:sshub/features/workflows/data/repositories/workflow_repository_impl.dart';
@@ -50,7 +52,10 @@ void setupLocator() {
   sl.registerLazySingleton<ReachabilityChecker>(
     () => const ReachabilityChecker(),
   );
-  sl.registerLazySingleton<SshClientFactory>(() => SshClientFactory(sl()));
+  sl.registerLazySingleton<LoginPrompter>(() => DialogLoginPrompter());
+  sl.registerLazySingleton<SshClientFactory>(
+    () => SshClientFactory(sl(), sl()),
+  );
 
   // Repositories
   sl.registerLazySingleton<SshRepository>(() => SshRepositoryImpl(sl()));

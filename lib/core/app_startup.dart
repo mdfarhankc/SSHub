@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/core/security/secure_platform.dart';
 import 'package:sshub/features/settings/domain/entities/app_settings.dart';

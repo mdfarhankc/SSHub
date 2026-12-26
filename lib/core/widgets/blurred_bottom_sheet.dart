@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // A modal bottom sheet with an iOS-style blurred, dimmed backdrop. The blur is
 // wrapped around the sheet's own barrier, so it sits behind the sheet and fades

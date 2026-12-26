@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Semantic colours outside the Material ColorScheme, exposed as a ThemeExtension.
 class AppColors extends ThemeExtension<AppColors> {

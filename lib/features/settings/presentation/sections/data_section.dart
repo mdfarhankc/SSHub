@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/features/settings/presentation/sections/backup_section.dart';
 import 'package:sshub/features/settings/presentation/sections/danger_zone_section.dart';

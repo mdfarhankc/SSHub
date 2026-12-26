@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Shared frame for the browser's loading, failure and empty states.
 class CenteredMessage extends StatelessWidget {

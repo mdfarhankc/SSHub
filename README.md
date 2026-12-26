@@ -7,7 +7,7 @@ SSHub is a fast, minimal SSH client for the desktop, built with Flutter. Save yo
 - Manage your SSH servers as a grid of cards, with add / edit / delete and color tags
 - Tag servers with your own labels and filter the home screen by tag
 - Live server status: each card shows whether the host is online, offline, or being checked
-- Password or SSH key authentication (OpenSSH, RSA, or EC keys, with an optional key passphrase)
+- Password or SSH key authentication (OpenSSH, RSA, or EC keys, with an optional key passphrase), plus servers that ask for a one-time code at sign-in
 - Host key verification: SSHub remembers each server's fingerprint per key type and refuses to connect if it changes, with a deliberate "forget host key" action for servers you rebuilt
 - Full in-app terminal powered by `dartssh2` + `xterm`, with copy / paste, select all, and find-in-scrollback
 - Tabbed sessions: up to ten servers open at once, each keeping its own scrollback, with keyboard switching
@@ -92,7 +92,7 @@ No prebuilt download. Build from source with Xcode using your own signing identi
 | Terminal | xterm (vendored, see note) |
 | Secret storage | flutter_secure_storage |
 
-> Note: `third_party/xterm` is a local copy of [xterm.dart](https://github.com/TerminalStudio/xterm.dart) with a one-line fix for broken keyboard input on Flutter 3.44+ Windows ([xterm.dart#207](https://github.com/TerminalStudio/xterm.dart/issues/207)). The `dependency_overrides` entry in `pubspec.yaml` points to it and can be removed once the fix lands upstream.
+> Note: `third_party/xterm` is a local copy of [xterm.dart](https://github.com/TerminalStudio/xterm.dart) with a one-line fix for broken keyboard input on Flutter 3.44+ Windows ([xterm.dart#207](https://github.com/TerminalStudio/xterm.dart/issues/207)), moved to the standalone `material_ui` and `cupertino_ui` packages. The `dependency_overrides` entry in `pubspec.yaml` points to it and can be removed once the fix lands upstream.
 
 ## Build from Source
 

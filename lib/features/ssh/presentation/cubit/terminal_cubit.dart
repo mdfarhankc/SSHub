@@ -73,6 +73,10 @@ class TerminalCubit extends Cubit<TerminalState> {
       });
       emit(TerminalConnected(handle));
       return true;
+    } on SshSignInCancelled catch (e) {
+      _stopReconnect = true;
+      _lastError = e.message;
+      return false;
     } on SshConnectionException catch (e, st) {
       appLog("Terminal connect failed: ${e.message}", e, st);
       _lastError = e.message;

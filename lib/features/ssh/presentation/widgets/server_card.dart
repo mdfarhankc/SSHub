@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/theme/app_colors.dart';
@@ -11,8 +11,9 @@ import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart
 import 'package:sshub/features/ssh/data/datasources/known_hosts_datasource.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
-import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
+import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/pages/workspace_page.dart';
+import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_dialog.dart';
 import 'package:sshub/features/stats/presentation/widgets/server_stats_sheet.dart';
 import 'package:sshub/features/workflows/presentation/bloc/workflow_list_bloc.dart';
@@ -78,7 +79,7 @@ class _ServerCardState extends State<ServerCard> {
   }
 
   void _browseFiles() {
-    context.read<WorkspaceSessionsCubit>().openFiles(server);
+    if (!openServerTab(context, server, WorkspaceKind.files)) return;
     Navigator.pushNamed(context, WorkspacePage.route);
   }
 
@@ -120,7 +121,7 @@ class _ServerCardState extends State<ServerCard> {
   void _connect() {
     // Tapping a server that is already open focuses its terminal tab instead of
     // stacking a second connection to the same host.
-    context.read<WorkspaceSessionsCubit>().openTerminal(server);
+    if (!openServerTab(context, server, WorkspaceKind.terminal)) return;
     Navigator.pushNamed(context, WorkspacePage.route);
   }
 

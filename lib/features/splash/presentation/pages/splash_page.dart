@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/features/onboarding/presentation/pages/onboarding_page.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';

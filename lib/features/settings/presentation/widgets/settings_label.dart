@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // The small heading above a group of settings, e.g. "Theme", "Preferences".
 class SettingsLabel extends StatelessWidget {

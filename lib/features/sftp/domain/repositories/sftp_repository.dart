@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:sshub/features/sftp/domain/entities/remote_file.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
+import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 
 // Thrown by a transfer the user stopped.
 class SftpCancelled implements Exception {
@@ -14,9 +15,18 @@ class SftpPaused implements Exception {
   const SftpPaused();
 }
 
+// The server or the local disk refused the request. The connection is fine, so
+// retrying gives the same answer.
+class SftpRequestException extends SshConnectionException {
+  const SftpRequestException(super.message);
+}
+
 // A live SFTP channel. Paths are POSIX and absolute. Failures surface as
 // SshConnectionException so the browser reports them like any other SSH error.
 abstract interface class SftpSession {
+  // False once the connection is gone, including after a stop had to cut it.
+  bool get isAlive;
+
   // Stops the running transfer at its next chunk or entry.
   void cancelTransfer();
 

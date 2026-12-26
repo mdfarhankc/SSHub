@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/theme/server_colors.dart';
 import 'package:sshub/core/widgets/app_menu.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
+import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 
 class WorkspaceTabBar extends StatelessWidget {
   final VoidCallback onNewTab;
@@ -104,14 +105,18 @@ class _Tab extends StatelessWidget {
 }
 
 // Opens another session to the same server, matching this tab's kind.
-void _duplicate(WorkspaceSessionsCubit sessions, WorkspaceSession session) {
+void _duplicate(BuildContext context, WorkspaceSession session) {
   switch (session) {
     case TerminalWorkspaceSession():
-      sessions.openTerminal(session.server, focusExisting: false);
     case FileWorkspaceSession():
-      sessions.openFiles(session.server, focusExisting: false);
+      openServerTab(
+        context,
+        session.server,
+        session.kind,
+        focusExisting: false,
+      );
     case FileViewerWorkspaceSession(:final file, :final source):
-      sessions.openFileViewer(file, source);
+      context.read<WorkspaceSessionsCubit>().openFileViewer(file, source);
   }
 }
 
@@ -185,7 +190,7 @@ class _TabChrome extends StatelessWidget {
         ContextMenuAction(
           icon: LucideIcons.copyPlus,
           label: "Duplicate",
-          onPressed: () => _duplicate(sessions, session),
+          onPressed: () => _duplicate(context, session),
         ),
         ContextMenuAction(
           icon: LucideIcons.x,
@@ -213,17 +218,17 @@ class _TabChrome extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final accent = ServerColors.resolve(session.server.colorValue, scheme);
-    final sessions = context.read<WorkspaceSessionsCubit>();
     final switcher = switch (session) {
       TerminalWorkspaceSession() => (
         icon: LucideIcons.folder,
         tip: "Browse files",
-        run: () => sessions.openFiles(session.server),
+        run: () => openServerTab(context, session.server, WorkspaceKind.files),
       ),
       FileWorkspaceSession() => (
         icon: LucideIcons.terminal,
         tip: "Open terminal",
-        run: () => sessions.openTerminal(session.server),
+        run: () =>
+            openServerTab(context, session.server, WorkspaceKind.terminal),
       ),
       FileViewerWorkspaceSession() => null,
     };

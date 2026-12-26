@@ -49,7 +49,7 @@ class _DartSshSessionHandle implements SshSessionHandle {
     // session.done already drives the disconnect state, so end output quietly.
     _session.stdout
         .cast<List<int>>()
-        .transform(const Utf8Decoder())
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(
           _output.add,
           onDone: _output.close,
@@ -57,7 +57,7 @@ class _DartSshSessionHandle implements SshSessionHandle {
         );
     _session.stderr
         .cast<List<int>>()
-        .transform(const Utf8Decoder())
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(_output.add, onError: (_) {});
   }
 

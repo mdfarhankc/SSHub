@@ -1,13 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/theme/server_colors.dart';
 import 'package:sshub/core/widgets/blurred_bottom_sheet.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
-import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
+import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 
 // Server list for the workspace "+" button, so a new tab can be opened without
 // leaving the session you are already in. Each server can start a terminal or a
@@ -28,20 +28,10 @@ class ServerPickerSheet extends StatelessWidget {
   // Opens the chosen server as a new tab. A second session to an already open
   // host is intentional here: choosing "+" means "another session".
   static void openSession(BuildContext context) {
-    final sessions = context.read<WorkspaceSessionsCubit>();
     show(
       context,
-      onSelected: (server, kind) {
-        switch (kind) {
-          case WorkspaceKind.terminal:
-            sessions.openTerminal(server, focusExisting: false);
-          case WorkspaceKind.files:
-            sessions.openFiles(server, focusExisting: false);
-          // The picker never offers the file viewer; it opens from a browser.
-          case WorkspaceKind.fileViewer:
-            break;
-        }
-      },
+      onSelected: (server, kind) =>
+          openServerTab(context, server, kind, focusExisting: false),
     );
   }
 

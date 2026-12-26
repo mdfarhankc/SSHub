@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/app_info.dart';
 import 'package:sshub/core/logging/app_log.dart';
 import 'package:sshub/core/update/update_cubit.dart';

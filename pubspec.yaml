@@ -4,13 +4,15 @@ publish_to: 'none'
 version: 4.11.0+18
 
 environment:
-  sdk: ^3.12.0
+  sdk: ^3.13.0
 
 dependencies:
   flutter:
     sdk: flutter
 
   # UI
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   lucide_icons_flutter: ^3.1.15
 
   # State management
@@ -18,9 +20,7 @@ dependencies:
   equatable: ^2.0.8
 
   # SSH connection and in-built terminal
-  # Pinned exactly: dartssh2 2.18+ reworked the handshake and closes the
-  # connection before auth. 2.17.1 is the last version that connects.
-  dartssh2: 2.17.1
+  dartssh2: ^4.5.0
   xterm: ^4.0.0
 
   # Local storage and files
@@ -30,6 +30,7 @@ dependencies:
 
   # Security
   cryptography: ^2.9.0
+  crypto: ^3.0.6
   local_auth: ^3.0.1
 
   # Utilities

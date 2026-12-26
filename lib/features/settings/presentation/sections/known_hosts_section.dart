@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
-import 'package:sshub/core/widgets/app_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/di/service_locator.dart';
+import 'package:sshub/core/widgets/app_card.dart';
 import 'package:sshub/features/ssh/data/datasources/known_hosts_datasource.dart';
 
 class KnownHostsSection extends StatefulWidget {

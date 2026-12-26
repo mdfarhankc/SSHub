@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:sshub/core/widgets/app_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/update/update_cubit.dart';
 import 'package:sshub/core/update/update_restart.dart';
 import 'package:sshub/core/update/update_service.dart';
+import 'package:sshub/core/widgets/app_card.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';

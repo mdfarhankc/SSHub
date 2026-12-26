@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import 'package:sshub/core/logging/app_log.dart';
 import 'package:sshub/core/security/secure_platform.dart';

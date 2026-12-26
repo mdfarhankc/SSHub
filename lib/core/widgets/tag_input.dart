@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Normalises a raw tag so "Prod", " prod " and "PROD" collapse to one value.
 // Returns null when nothing usable is left.

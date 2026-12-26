@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/theme/app_colors.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/features/ssh/presentation/cubit/terminal_cubit.dart';

@@ -135,6 +135,7 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
       await _poll();
     } catch (e, st) {
       appLog("Server stats connect failed", e, st);
+      if (e is SshSignInCancelled) _everConnected = false;
       // Keep any last snapshot and mark it stale; only show the error outright
       // when there is nothing on screen yet.
       if (state.stats == null) {

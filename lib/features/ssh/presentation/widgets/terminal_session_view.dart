@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sshub/core/auth/reveal_guard.dart';
 import 'package:sshub/core/platform/system_bell.dart';
 import 'package:sshub/core/security/secure_platform.dart';

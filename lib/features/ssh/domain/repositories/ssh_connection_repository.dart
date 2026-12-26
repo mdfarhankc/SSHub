@@ -5,6 +5,10 @@ class SshConnectionException implements Exception {
   const SshConnectionException(this.message);
 }
 
+class SshSignInCancelled extends SshConnectionException {
+  const SshSignInCancelled() : super("Sign-in was cancelled.");
+}
+
 abstract interface class SshSessionHandle {
   Stream<String> get output;
   Future<void> get done;

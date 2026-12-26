@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/core/shortcuts/app_shortcuts.dart';
 import 'package:sshub/core/shortcuts/shortcut_actions.dart';
@@ -14,12 +14,12 @@ import 'package:sshub/features/sftp/presentation/pages/file_viewer_page.dart';
 import 'package:sshub/features/sftp/presentation/widgets/sftp_path_bar.dart';
 import 'package:sshub/features/sftp/presentation/widgets/sftp_session_view.dart';
 import 'package:sshub/features/sftp/presentation/widgets/sftp_toolbar.dart';
-import 'package:sshub/features/snippets/domain/entities/snippet.dart';
 import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart';
 import 'package:sshub/features/snippets/presentation/widgets/snippet_picker_sheet.dart';
 import 'package:sshub/features/ssh/presentation/cubit/terminal_cubit.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
+import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_picker_sheet.dart';
 import 'package:sshub/features/ssh/presentation/widgets/status_dot.dart';
 import 'package:sshub/features/ssh/presentation/widgets/terminal_session_view.dart';
@@ -111,7 +111,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
           PaletteCommand(
             label: "Browse files",
             icon: LucideIcons.folder,
-            onRun: () => sessions.openFiles(active.server),
+            onRun: () =>
+                openServerTab(context, active.server, WorkspaceKind.files),
           ),
         );
       case FileWorkspaceSession():
@@ -119,7 +120,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
           PaletteCommand(
             label: "Open terminal",
             icon: LucideIcons.terminal,
-            onRun: () => sessions.openTerminal(active.server),
+            onRun: () =>
+                openServerTab(context, active.server, WorkspaceKind.terminal),
           ),
         );
       case FileViewerWorkspaceSession():

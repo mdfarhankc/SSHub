@@ -51,43 +51,25 @@ class _DartSftpSession implements SftpSession {
 
   _DartSftpSession(this._client, this._sftp);
 
-  // Checked at every chunk and every entry, so a stop lands quickly without
-  // tearing down the channel.
-  bool _cancelled = false;
-  bool _paused = false;
+  late _TransferControl _transfer = _newTransfer();
+
+  _TransferControl _newTransfer() => _TransferControl(_client.close);
+
+  @override
+  bool get isAlive => !_client.isClosed;
 
   // Probed once: whether this machine has a tar to extract the streamed archive.
   bool? _localTar;
-
-  // Set while a tar stream is running, so a stop tears the pipe down at once
-  // instead of waiting for the next chunk to notice the flag.
-  void Function()? _onCancel;
 
   // A folder of small files is bound by round-trip latency, not bandwidth, so
   // keeping many requests in flight is what hides the latency.
   static const _maxConcurrentFiles = 16;
 
   @override
-  void cancelTransfer() {
-    _cancelled = true;
-    _onCancel?.call();
-  }
+  void cancelTransfer() => _transfer.cancel();
 
   @override
-  void pauseTransfer() {
-    _paused = true;
-  }
-
-  void _throwIfCancelled() {
-    if (_cancelled) throw const SftpCancelled();
-  }
-
-  // Cancel wins over pause: a user who stopped a paused-capable transfer still
-  // gets a cancel.
-  void _throwIfStopped() {
-    if (_cancelled) throw const SftpCancelled();
-    if (_paused) throw const SftpPaused();
-  }
+  void pauseTransfer() => _transfer.pause();
 
   @override
   Future<int> fileSize(String path) => _wrap(() async {
@@ -196,7 +178,19 @@ class _DartSftpSession implements SftpSession {
   @override
   Future<void> setOwner(String path, {int? uid, int? gid}) => _wrap(
     // Only root may change ownership; a normal session gets permission denied.
-    () => _sftp.setStat(path, SftpFileAttrs(userID: uid, groupID: gid)),
+    () async {
+      // The protocol sends both ids or neither.
+      final current = uid == null || gid == null
+          ? await _sftp.stat(path)
+          : null;
+      await _sftp.setStat(
+        path,
+        SftpFileAttrs(
+          userID: uid ?? current?.userID,
+          groupID: gid ?? current?.groupID,
+        ),
+      );
+    },
   );
 
   Future<void> _ensureOwnerMaps() async {
@@ -300,15 +294,16 @@ class _DartSftpSession implements SftpSession {
     int resumeFrom = 0,
     void Function(int bytes)? onProgress,
   }) => _wrap(timeout: null, () async {
-    _cancelled = false;
-    _paused = false;
+    final control = _transfer = _newTransfer();
     try {
-      return await _copyToLocal(
-        file.path,
-        localPath,
-        resumeFrom: resumeFrom,
-        pausable: true,
-        onProgress: onProgress,
+      return await control.guard(
+        _copyToLocal(
+          file.path,
+          localPath,
+          control,
+          resumeFrom: resumeFrom,
+          onProgress: onProgress,
+        ),
       );
     } on SftpCancelled {
       // A truncated file is indistinguishable from a whole one.
@@ -323,9 +318,9 @@ class _DartSftpSession implements SftpSession {
   // callback instead, so download keeps its own tuning and backpressure.
   Future<int> _copyToLocal(
     String remotePath,
-    String localPath, {
+    String localPath,
+    _TransferControl control, {
     int resumeFrom = 0,
-    bool pausable = false,
     int? length,
     void Function(int bytes)? onProgress,
   }) async {
@@ -340,17 +335,16 @@ class _DartSftpSession implements SftpSession {
         length: length,
         offset: resumeFrom,
         onProgress: (bytes) {
-          if (pausable) {
-            _throwIfStopped();
-          } else {
-            _throwIfCancelled();
-          }
+          control.throwIfStopped();
           onProgress?.call(resumeFrom + bytes);
         },
       );
-      return resumeFrom + read;
-    } finally {
       await sink.close();
+      return resumeFrom + read;
+    } catch (_) {
+      // A failed stream already closed the file, and closing it again throws.
+      await sink.close().then<void>((_) {}, onError: (_) {});
+      rethrow;
     }
   }
 
@@ -369,15 +363,25 @@ class _DartSftpSession implements SftpSession {
     RemoteFile folder,
     String localPath, {
     void Function(int files, int bytes, String name)? onProgress,
-  }) => _wrap(timeout: null, () async {
-    _cancelled = false;
-    _paused = false;
+  }) => _wrap(timeout: null, () {
+    final control = _transfer = _newTransfer();
+    return control.guard(
+      _downloadFolder(folder, localPath, control, onProgress),
+    );
+  });
+
+  Future<int> _downloadFolder(
+    RemoteFile folder,
+    String localPath,
+    _TransferControl control,
+    void Function(int files, int bytes, String name)? onProgress,
+  ) async {
     // Streaming one tar over the shell saturates the link, where copying
     // hundreds of small files one by one is bound by round-trip latency. Fall
     // back to the per-file walk when the server or this machine has no tar.
     if (await _localTarAvailable()) {
       try {
-        return await _downloadViaTar(folder, localPath, onProgress);
+        return await _downloadViaTar(folder, localPath, control, onProgress);
       } on SftpCancelled {
         await _deleteLocalDir(localPath);
         rethrow;
@@ -387,12 +391,13 @@ class _DartSftpSession implements SftpSession {
         await _deleteLocalDir(localPath);
       }
     }
-    return _downloadViaSftp(folder, localPath, onProgress);
-  });
+    return _downloadViaSftp(folder, localPath, control, onProgress);
+  }
 
   Future<int> _downloadViaSftp(
     RemoteFile folder,
     String localPath,
+    _TransferControl control,
     void Function(int files, int bytes, String name)? onProgress,
   ) async {
     var files = 0;
@@ -408,6 +413,7 @@ class _DartSftpSession implements SftpSession {
         final written = await _copyToLocal(
           entry.path,
           target,
+          control,
           length: entry.size > 0 ? entry.size : null,
         );
         bytes += written;
@@ -427,7 +433,7 @@ class _DartSftpSession implements SftpSession {
     // mapped. The gate bounds how many round trips run at once.
     Future<void> walk(String remoteDir, String localDir) async {
       await Directory(localDir).create(recursive: true);
-      _throwIfCancelled();
+      control.throwIfStopped();
       final listed = [
         for (final name in await gate.run(() => _sftp.listdir(remoteDir)))
           if (name.filename != '.' && name.filename != '..')
@@ -474,6 +480,7 @@ class _DartSftpSession implements SftpSession {
   Future<int> _downloadViaTar(
     RemoteFile folder,
     String localPath,
+    _TransferControl control,
     void Function(int files, int bytes, String name)? onProgress,
   ) async {
     await Directory(localPath).create(recursive: true);
@@ -507,7 +514,7 @@ class _DartSftpSession implements SftpSession {
     // the live file feed for progress, and where a hostile member is caught.
     var hostile = false;
     final names = extractor.stderr
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .listen((line) {
           final name = line.trim();
@@ -528,7 +535,7 @@ class _DartSftpSession implements SftpSession {
     final remoteError = StringBuffer();
     final remoteErr = session.stderr
         .cast<List<int>>()
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(remoteError.write);
 
     // Cancel and the stall watchdog abort through this: the stream await never
@@ -554,7 +561,7 @@ class _DartSftpSession implements SftpSession {
       });
     }
 
-    _onCancel = abort;
+    control.onCancel = abort;
 
     int? localExit;
     StreamSubscription<Uint8List>? reader;
@@ -589,7 +596,7 @@ class _DartSftpSession implements SftpSession {
       // Whichever finishes first wins; an abort leaves pipe() to unwind on its
       // own after the channel and process are torn down.
       await Future.any([pipe(), aborter.future]);
-      if (_cancelled) throw const SftpCancelled();
+      if (control.cancelled) throw const SftpCancelled();
       if (stalled) throw const SshConnectionException(_stalledMessage);
       if (hostile) throw const SshConnectionException(_unsafeArchive);
       final remoteExit = session.exitCode ?? 0;
@@ -604,13 +611,13 @@ class _DartSftpSession implements SftpSession {
       }
       return 0;
     } catch (_) {
-      if (_cancelled) throw const SftpCancelled();
+      if (control.cancelled) throw const SftpCancelled();
       if (stalled) throw const SshConnectionException(_stalledMessage);
       if (hostile) throw const SshConnectionException(_unsafeArchive);
       rethrow;
     } finally {
       watchdog?.cancel();
-      _onCancel = null;
+      control.onCancel = null;
       await reader?.cancel();
       await drain.cancel();
       await names.cancel();
@@ -702,42 +709,52 @@ class _DartSftpSession implements SftpSession {
     int resumeFrom = 0,
     void Function(int bytes)? onProgress,
   }) => _wrap(timeout: null, () async {
-    _cancelled = false;
-    _paused = false;
-    final remote = await _sftp.open(
-      remotePath,
-      // Resuming keeps the partial already on the server; a fresh upload
-      // truncates any old file.
-      mode: resumeFrom > 0
-          ? (SftpFileOpenMode.create | SftpFileOpenMode.write)
-          : (SftpFileOpenMode.create |
-                SftpFileOpenMode.write |
-                SftpFileOpenMode.truncate),
-    );
-    var cancelled = false;
+    final control = _transfer = _newTransfer();
+    var opened = false;
+
+    Future<void> send() async {
+      final remote = await _sftp.open(
+        remotePath,
+        // Resuming keeps the partial already on the server; a fresh upload
+        // truncates any old file.
+        mode: resumeFrom > 0
+            ? (SftpFileOpenMode.create | SftpFileOpenMode.write)
+            : (SftpFileOpenMode.create |
+                  SftpFileOpenMode.write |
+                  SftpFileOpenMode.truncate),
+      );
+      opened = true;
+      try {
+        final source = File(localPath)
+            .openRead(resumeFrom)
+            .cast<Uint8List>()
+            .map((chunk) {
+              control.throwIfStopped();
+              return chunk;
+            });
+        await remote
+            .write(
+              source,
+              offset: resumeFrom,
+              onProgress: (total) => onProgress?.call(resumeFrom + total),
+            )
+            .done;
+      } finally {
+        await remote.close();
+      }
+    }
+
     try {
-      final source = File(localPath)
-          .openRead(resumeFrom)
-          .cast<Uint8List>()
-          .map((chunk) {
-            _throwIfStopped();
-            return chunk;
-          });
-      await remote
-          .write(
-            source,
-            offset: resumeFrom,
-            onProgress: (total) => onProgress?.call(resumeFrom + total),
-          )
-          .done;
+      await control.guard(send());
     } on SftpCancelled {
-      cancelled = true;
+      // The half-written file would stand in for the real one.
+      if (opened && isAlive) {
+        await _sftp
+            .remove(remotePath)
+            .timeout(_cleanupTimeout)
+            .catchError((_) {});
+      }
       rethrow;
-    } finally {
-      await remote.close();
-      // On cancel the half-written file would stand in for the real one. A
-      // pause keeps it so a resume can append the rest.
-      if (cancelled) await _sftp.remove(remotePath).catchError((_) {});
     }
   });
 
@@ -746,28 +763,39 @@ class _DartSftpSession implements SftpSession {
     String localPath,
     String remoteDir, {
     void Function(int bytes)? onProgress,
-  }) => _wrap(timeout: null, () async {
-    _cancelled = false;
-    _paused = false;
+  }) => _wrap(timeout: null, () {
+    final control = _transfer = _newTransfer();
+    return control.guard(
+      _uploadFolder(localPath, remoteDir, control, onProgress),
+    );
+  });
+
+  Future<void> _uploadFolder(
+    String localPath,
+    String remoteDir,
+    _TransferControl control,
+    void Function(int bytes)? onProgress,
+  ) async {
     // One local tar streamed into the server saturates the link; the per-file
     // walk is the fallback when either side has no tar.
     if (await _localTarAvailable()) {
       try {
-        return await _uploadViaTar(localPath, remoteDir, onProgress);
+        return await _uploadViaTar(localPath, remoteDir, control, onProgress);
       } on SftpCancelled {
         rethrow;
       } catch (e, st) {
         appLog("Tar upload failed, using per-file transfer", e, st);
       }
     }
-    return _uploadViaSftp(localPath, remoteDir, onProgress);
-  });
+    return _uploadViaSftp(localPath, remoteDir, control, onProgress);
+  }
 
   // Streams a local gzip tar into the server's tar, which extracts it under
   // remoteDir. A stop kills the pipe and is reported as a cancel.
   Future<void> _uploadViaTar(
     String localPath,
     String remoteDir,
+    _TransferControl control,
     void Function(int bytes)? onProgress,
   ) async {
     final directory = Directory(localPath);
@@ -799,16 +827,16 @@ class _DartSftpSession implements SftpSession {
     var sent = 0;
     final producerError = StringBuffer();
     final producerErr = producer.stderr
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(producerError.write);
     final remoteError = StringBuffer();
     final remoteErr = session.stderr
         .cast<List<int>>()
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(remoteError.write);
     final remoteOut = session.stdout.listen((_) {});
 
-    _onCancel = () {
+    control.onCancel = () {
       producer.kill();
       session.close();
     };
@@ -824,7 +852,7 @@ class _DartSftpSession implements SftpSession {
       await session.stdin.close();
       final localExit = await producer.exitCode;
       await session.done;
-      if (_cancelled) throw const SftpCancelled();
+      if (control.cancelled) throw const SftpCancelled();
       if (localExit != 0) {
         final detail = producerError.toString().trim();
         throw SshConnectionException(
@@ -839,10 +867,10 @@ class _DartSftpSession implements SftpSession {
         );
       }
     } catch (_) {
-      if (_cancelled) throw const SftpCancelled();
+      if (control.cancelled) throw const SftpCancelled();
       rethrow;
     } finally {
-      _onCancel = null;
+      control.onCancel = null;
       await producerErr.cancel();
       await remoteErr.cancel();
       await remoteOut.cancel();
@@ -856,6 +884,7 @@ class _DartSftpSession implements SftpSession {
   Future<void> _uploadViaSftp(
     String localPath,
     String remoteDir,
+    _TransferControl control,
     void Function(int bytes)? onProgress,
   ) async {
     final root = RemotePath.join(remoteDir, _baseName(localPath));
@@ -873,7 +902,7 @@ class _DartSftpSession implements SftpSession {
       );
       try {
         final source = local.openRead().cast<Uint8List>().map((chunk) {
-          _throwIfCancelled();
+          control.throwIfStopped();
           sent += chunk.length;
           onProgress?.call(sent);
           return chunk;
@@ -885,10 +914,10 @@ class _DartSftpSession implements SftpSession {
     }
 
     Future<void> walk(Directory localDir, String remotePath) async {
-      _throwIfCancelled();
+      control.throwIfStopped();
       await _sftp.mkdir(remotePath).catchError((_) {});
       await for (final entity in localDir.list(followLinks: false)) {
-        _throwIfCancelled();
+        control.throwIfStopped();
         final name = _baseName(entity.path);
         final isDir = entity is Directory;
         if (_isIgnoredName(name, isDir) ||
@@ -943,6 +972,9 @@ class _DartSftpSession implements SftpSession {
   // Transfers move real data and opt out with timeout: null.
   static const _operationTimeout = Duration(seconds: 30);
 
+  static const _connectionLost = "The connection to the server was lost.";
+  static const _cleanupTimeout = Duration(seconds: 3);
+
   // dartssh2 never completes a pending SFTP request when the transport dies, so
   // the loss has to be raced against it or the call waits forever.
   Future<T> _lost<T>() async {
@@ -952,9 +984,7 @@ class _DartSftpSession implements SftpSession {
       appLog("SFTP transport wait failed", e, st);
       // The transport reports its own reason; only the outcome matters here.
     }
-    throw const SshConnectionException(
-      "The connection to the server was lost.",
-    );
+    throw const SshConnectionException(_connectionLost);
   }
 
   // SFTP errors arrive as protocol status codes, which are meaningless to a
@@ -969,11 +999,18 @@ class _DartSftpSession implements SftpSession {
     } on TimeoutException {
       throw const SshConnectionException("The server stopped responding.");
     } on SftpStatusError catch (e) {
-      throw SshConnectionException(_message(e));
+      if (e.code == SftpStatusCode.noConnection ||
+          e.code == SftpStatusCode.connectionLost) {
+        throw const SshConnectionException(_connectionLost);
+      }
+      throw SftpRequestException(_message(e));
     } on SftpError catch (e) {
       throw SshConnectionException(e.message);
+    } on SSHError catch (e, st) {
+      appLog("SFTP request failed on the transport", e, st);
+      throw const SshConnectionException(_connectionLost);
     } on FileSystemException catch (e) {
-      throw SshConnectionException(
+      throw SftpRequestException(
         "Could not use the local file: ${e.osError?.message ?? e.message}",
       );
     }
@@ -985,6 +1022,63 @@ class _DartSftpSession implements SftpSession {
     4 => "The server rejected the request.",
     _ => e.message,
   };
+}
+
+// Each transfer gets its own, so one abandoned on a stalled link stays stopped
+// after the next transfer starts.
+class _TransferControl {
+  static const _grace = Duration(seconds: 2);
+
+  final void Function() _disconnect;
+  _TransferControl(this._disconnect);
+
+  final _abandoned = Completer<Never>();
+  Timer? _timer;
+  void Function()? _onCancel;
+  bool _paused = false;
+  bool cancelled = false;
+
+  set onCancel(void Function()? action) {
+    _onCancel = action;
+    if (cancelled) action?.call();
+  }
+
+  void cancel() {
+    if (cancelled) return;
+    cancelled = true;
+    _onCancel?.call();
+    _timer = Timer(_grace, () {
+      _abandoned.completeError(const SftpCancelled());
+    });
+  }
+
+  void pause() => _paused = true;
+
+  void throwIfStopped() {
+    if (cancelled) throw const SftpCancelled();
+    if (_paused) throw const SftpPaused();
+  }
+
+  // Chunks notice a stop on their own. A stalled link sends none, and answers
+  // nothing else either, so it is disconnected after a moment.
+  Future<T> guard<T>(Future<T> work) async {
+    var finished = false;
+    final tracked = work.whenComplete(() => finished = true);
+    try {
+      return await Future.any([tracked, _abandoned.future]);
+    } on SftpCancelled {
+      if (!finished) {
+        _disconnect();
+        // Lets the local file close, or Windows refuses to delete it.
+        await tracked
+            .then<void>((_) {}, onError: (_) {})
+            .timeout(const Duration(seconds: 1), onTimeout: () {});
+      }
+      rethrow;
+    } finally {
+      _timer?.cancel();
+    }
+  }
 }
 
 // Caps how many SFTP round trips run at once so a folder transfer keeps the

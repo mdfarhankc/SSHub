@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Tints the first [fill] of its width and sweeps a light band across it.
 class UpdateSweep extends StatefulWidget {

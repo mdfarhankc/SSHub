@@ -35,30 +35,33 @@ class WorkspaceSessionsCubit extends Cubit<WorkspaceSessionsState> {
 
   // Opens a terminal tab. [focusExisting] reuses an open terminal for the same
   // server, which is what tapping the server in the list means; the "+" button
-  // passes false to stack a second one on purpose.
-  void openTerminal(SshServer server, {bool focusExisting = true}) {
+  // passes false to stack a second one on purpose. Openers return false when the
+  // tab limit blocked them.
+  bool openTerminal(SshServer server, {bool focusExisting = true}) {
     if (focusExisting && _focus(server, WorkspaceKind.terminal)) {
-      return;
+      return true;
     }
-    if (isFull) return;
+    if (isFull) return false;
     final scrollback = _settings.state.settings.terminalScrollback;
     _add(
       TerminalWorkspaceSession(
         TerminalCubit(_connectToServer, server, scrollback: scrollback),
       ),
     );
+    return true;
   }
 
   // Opens a file browser tab, focusing an open one for the same server first.
-  void openFiles(SshServer server, {bool focusExisting = true}) {
-    if (focusExisting && _focus(server, WorkspaceKind.files)) return;
-    if (isFull) return;
+  bool openFiles(SshServer server, {bool focusExisting = true}) {
+    if (focusExisting && _focus(server, WorkspaceKind.files)) return true;
+    if (isFull) return false;
     _add(FileWorkspaceSession(SftpCubit(_openSftpSession, server, _settings)));
+    return true;
   }
 
   // Opens a file from [source]'s browser as its own tab, borrowing that
   // connection. Reopening the same file focuses the existing tab.
-  void openFileViewer(RemoteFile file, SftpCubit source) {
+  bool openFileViewer(RemoteFile file, SftpCubit source) {
     final existing = state.sessions.indexWhere(
       (s) =>
           s is FileViewerWorkspaceSession &&
@@ -67,11 +70,11 @@ class WorkspaceSessionsCubit extends Cubit<WorkspaceSessionsState> {
     );
     if (existing != -1) {
       setActive(existing);
-      return;
+      return true;
     }
-    if (isFull) return;
+    if (isFull) return false;
     final session = source.session;
-    if (session == null) return;
+    if (session == null) return true;
     final maxBytes = _settings.state.settings.fileViewerMaxMb * 1024 * 1024;
     _add(
       FileViewerWorkspaceSession(
@@ -80,6 +83,7 @@ class WorkspaceSessionsCubit extends Cubit<WorkspaceSessionsState> {
         file,
       ),
     );
+    return true;
   }
 
   bool _focus(SshServer server, WorkspaceKind kind) {

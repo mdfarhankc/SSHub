@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/features/settings/presentation/widgets/settings_label.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';

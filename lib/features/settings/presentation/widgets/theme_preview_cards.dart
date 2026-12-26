@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Three tappable cards, each a small mock of the app in that theme, matching
 // the desktop settings pattern. System shows light and dark split down the

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:equatable/equatable.dart';
@@ -283,16 +284,19 @@ class SftpCubit extends Cubit<SftpState> {
           }
         },
         attempt: (from) async {
-          started = true;
           await _session!.upload(
             localPath,
             remotePath,
             resumeFrom: from,
-            onProgress: (bytes) => _tick(bytes, size),
+            onProgress: (bytes) {
+              started = true;
+              _tick(bytes, size);
+            },
           );
           return null;
         },
         discard: () async {
+          if (!started) return;
           try {
             await _session?.deletePath(remotePath);
           } catch (_) {}
@@ -334,7 +338,7 @@ class SftpCubit extends Cubit<SftpState> {
         isUpload: true,
         total: 0,
         action: () async {
-          await session.uploadDirectory(
+          await _session!.uploadDirectory(
             localPath,
             state.path,
             onProgress: (bytes) => _tick(bytes, 0),
@@ -355,6 +359,8 @@ class SftpCubit extends Cubit<SftpState> {
     if (state.transfer == null) return;
     // Also drops a transfer that is between retries, waiting to resume.
     _abortRetries = true;
+    final retry = _retryStop;
+    if (retry != null && !retry.isCompleted) retry.complete();
     _session?.cancelTransfer();
   }
 
@@ -434,8 +440,13 @@ class SftpCubit extends Cubit<SftpState> {
 
   // Opens a fresh session after a drop and swaps it in, so a resumed transfer
   // and the browser both use the live connection. Quiet on failure; the next
-  // attempt will fail and the transfer eventually gives up.
-  Future<void> _recoverSession() async {
+  // attempt will fail and the transfer eventually gives up. Shared, so a stopped
+  // transfer's attempt cannot replace the next one's session.
+  Future<void> _recoverSession() => _recovering ??= _openFreshSession()
+      .whenComplete(() => _recovering = null);
+
+  Future<void> _openFreshSession() async {
+    _signInCancelled = false;
     if (isClosed) return;
     final old = _session;
     try {
@@ -446,12 +457,14 @@ class SftpCubit extends Cubit<SftpState> {
       }
       _session = fresh;
       await old?.close();
+    } on SshSignInCancelled {
+      _signInCancelled = true;
     } catch (_) {}
   }
 
-  // Shows a brief reconnecting state and waits, widening the gap each try, so a
-  // flaky link is not hammered. Returns false if the user stopped meanwhile.
-  Future<bool> _waitBeforeRetry(
+  // Waits and reconnects, widening the gap each try, so a flaky link is not
+  // hammered. Returns false if the user stopped meanwhile.
+  Future<bool> _reconnectForRetry(
     String name, {
     required bool isUpload,
     required int done,
@@ -472,13 +485,20 @@ class SftpCubit extends Cubit<SftpState> {
       ),
     );
     final seconds = (1 << tries).clamp(2, 8);
-    await Future.delayed(Duration(seconds: seconds));
+    final stop = _retryStop = Completer<void>();
+    Future<void> reconnect() async {
+      await Future.delayed(Duration(seconds: seconds));
+      if (!stop.isCompleted) await _recoverSession();
+    }
+
+    await Future.any([reconnect(), stop.future]);
+    _retryStop = null;
     if (!isClosed) emit(state.copyWith(clearTransfer: true));
     return !isClosed && !_consumeAbort();
   }
 
-  // Runs a single-file transfer that resumes from its partial on failure,
-  // reconnecting only when the connection dropped, and falls back to a manual
+  // Runs a single-file transfer that reconnects and resumes from its partial
+  // when the connection drops, and falls back to a manual
   // resume after a few tries so nothing is lost. offset() returns the bytes
   // already done; attempt(from) runs one try from that offset.
   Future<void> _runResumable({
@@ -491,7 +511,22 @@ class SftpCubit extends Cubit<SftpState> {
     required Future<void> Function() discard,
     Future<void> Function()? onDone,
   }) async {
-    Future<void> run() async {
+    late final Future<void> Function() run;
+    void park(int done) => _registerPaused(
+      id,
+      name,
+      isUpload: isUpload,
+      done: done,
+      total: total,
+      resume: run,
+      discard: discard,
+    );
+    void giveUp(int done) {
+      _doneFailed.add(name);
+      park(done);
+    }
+
+    run = () async {
       _consumeAbort();
       var tries = 0;
       while (true) {
@@ -499,13 +534,7 @@ class SftpCubit extends Cubit<SftpState> {
         if (_session == null) {
           await _recoverSession();
           if (_session == null) {
-            _doneFailed.add(name);
-            _registerPaused(id, name,
-                isUpload: isUpload,
-                done: await offset(),
-                total: total,
-                resume: run,
-                discard: discard);
+            giveUp(await offset());
             return;
           }
         }
@@ -525,34 +554,38 @@ class SftpCubit extends Cubit<SftpState> {
           case _Outcome.stopped:
             return;
           case _Outcome.paused:
-            _registerPaused(id, name,
-                isUpload: isUpload,
-                done: await offset(),
-                total: total,
-                resume: run,
-                discard: discard);
+            park(await offset());
             return;
           case _Outcome.failed:
+            final done = await offset();
+            if (done == 0) {
+              _doneFailed.add(name);
+              await discard();
+              return;
+            }
+            giveUp(done);
+            return;
           case _Outcome.disconnected:
             tries++;
             if (tries >= _maxTransferTries) {
-              _doneFailed.add(name);
-              _registerPaused(id, name,
-                  isUpload: isUpload,
-                  done: await offset(),
-                  total: total,
-                  resume: run,
-                  discard: discard);
+              giveUp(await offset());
               return;
             }
-            if (outcome == _Outcome.disconnected) await _recoverSession();
-            if (!await _waitBeforeRetry(name,
+            if (!await _reconnectForRetry(name,
                 isUpload: isUpload, done: from, total: total, tries: tries)) {
+              if (isClosed) return;
+              _lastNotice = "Transfer stopped.";
+              _lastError = null;
+              await discard().timeout(_discardTimeout, onTimeout: () {});
+              return;
+            }
+            if (_signInCancelled) {
+              giveUp(await offset());
               return;
             }
         }
       }
-    }
+    };
 
     await run();
   }
@@ -570,11 +603,15 @@ class SftpCubit extends Cubit<SftpState> {
   // Paused transfers, keyed by id, with the work to resume or discard them.
   final Map<int, _PausedJob> _resumers = {};
 
-  // A failed single-file transfer retries itself, resuming from its partial and
-  // reconnecting only when the connection actually dropped, before giving up.
+  // A single-file transfer whose connection dropped resumes from its partial
+  // this many times before giving up.
   static const _maxTransferTries = 5;
+  static const _discardTimeout = Duration(seconds: 3);
   // Set by Stop so a transfer waiting to retry gives up at once.
   bool _abortRetries = false;
+  Completer<void>? _retryStop;
+  Future<void>? _recovering;
+  bool _signInCancelled = false;
 
   bool _consumeAbort() {
     if (_abortRetries) {
@@ -605,7 +642,14 @@ class SftpCubit extends Cubit<SftpState> {
       while (!isClosed && _queue.isNotEmpty) {
         final job = _queue.removeAt(0);
         _syncQueue();
-        await job.run();
+        try {
+          if (_session?.isAlive == false) await _recoverSession();
+          await job.run();
+        } catch (e, st) {
+          appLog("Transfer job failed", e, st);
+          _doneFailed.add(job.info.name);
+          _lastError = "The transfer could not be completed.";
+        }
       }
     } finally {
       _draining = false;
@@ -701,6 +745,9 @@ class SftpCubit extends Cubit<SftpState> {
     } on SftpCancelled {
       outcome = _Outcome.stopped;
       notice = "Transfer stopped.";
+      if (_session?.isAlive == false) unawaited(_recoverSession());
+    } on SftpRequestException catch (e) {
+      error = e.message;
     } on SshConnectionException catch (e) {
       outcome = _Outcome.disconnected;
       error = e.message;
@@ -762,7 +809,10 @@ class SftpCubit extends Cubit<SftpState> {
         );
         return "Saved to $target";
       },
-      discard: () async => _deleteLocalQuietly(await path()),
+      discard: () async {
+        final partial = localPath;
+        if (partial != null) await _deleteLocalQuietly(partial);
+      },
     );
   }
 
@@ -808,7 +858,6 @@ class SftpCubit extends Cubit<SftpState> {
     return fallback.path;
   }
 
-  // getDownloadsDirectory is desktop-only and throws on mobile.
   Future<Directory> _defaultDownloadDir() async {
     if (Platform.isAndroid) {
       return await getExternalStorageDirectory() ??
@@ -975,8 +1024,7 @@ class _QueuedJob {
 }
 
 // How a single transfer attempt ended. A disconnect is a failure that warrants
-// reconnecting before the next try; a plain failure is retried on the same
-// connection.
+// reconnecting and trying again; a plain failure would only fail the same way.
 enum _Outcome { done, failed, disconnected, stopped, paused }
 
 // A paused transfer: the work to continue it, or to clean up its partial.
