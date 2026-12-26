@@ -20,6 +20,7 @@ import 'package:sshub/features/ssh/data/datasources/reachability_checker.dart';
 import 'package:sshub/features/ssh/data/datasources/server_datasource.dart';
 import 'package:sshub/features/ssh/data/datasources/server_local_datasource.dart';
 import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
+import 'package:sshub/features/ssh/data/datasources/ssh_connection_pool.dart';
 import 'package:sshub/features/ssh/data/repositories/ssh_connection_repository_impl.dart';
 import 'package:sshub/features/ssh/data/repositories/ssh_repository_impl.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
@@ -56,6 +57,7 @@ void setupLocator() {
   sl.registerLazySingleton<SshClientFactory>(
     () => SshClientFactory(sl(), sl()),
   );
+  sl.registerLazySingleton<SshConnectionPool>(() => SshConnectionPool(sl()));
 
   // Repositories
   sl.registerLazySingleton<SshRepository>(() => SshRepositoryImpl(sl()));

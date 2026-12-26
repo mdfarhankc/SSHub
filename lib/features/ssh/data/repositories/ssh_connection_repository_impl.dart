@@ -1,51 +1,82 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
-import 'package:sshub/core/logging/app_log.dart';
-import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
+import 'package:sshub/features/ssh/data/datasources/ssh_connection_pool.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 
 class SshConnectionRepositoryImpl implements SshConnectionRepository {
-  final SshClientFactory _clients;
-  const SshConnectionRepositoryImpl(this._clients);
+  final SshConnectionPool _pool;
+  const SshConnectionRepositoryImpl(this._pool);
 
   @override
-  Future<SshSessionHandle> connect(
-    SshServer server, {
-    String? password,
-    String? privateKey,
-    String? keyPassphrase,
-  }) async {
-    final client = await _clients.authenticated(
+  Future<SshSessionHandle> connect(SshServer server) async {
+    final (session, lease) = await _pool.open(
       server,
-      password: password,
-      privateKey: privateKey,
-      keyPassphrase: keyPassphrase,
+      (client) => client.shell(pty: const SSHPtyConfig(width: 80, height: 25)),
     );
+    return _DartSshSessionHandle(lease, session);
+  }
+
+  @override
+  Future<RemoteCommands> openCommands(SshServer server) async =>
+      _PooledCommands(_pool, server, await _pool.acquire(server));
+}
+
+class _PooledCommands implements RemoteCommands {
+  final SshConnectionPool _pool;
+  final SshServer _server;
+  SshLease _lease;
+  Future<void>? _running;
+  bool _closed = false;
+
+  _PooledCommands(this._pool, this._server, this._lease);
+
+  @override
+  bool get isAlive => _lease.isAlive;
+
+  @override
+  Future<String> run(String command, {required Duration timeout}) async {
+    // A command that never ends keeps its channel, so another is not stacked
+    // on top of it.
+    if (_running != null) throw TimeoutException("Still running", timeout);
+    final output = _execute(command);
+    _running = output
+        .then<void>((_) {}, onError: (_) {})
+        .whenComplete(() => _running = null);
+    return output.timeout(timeout);
+  }
+
+  Future<String> _execute(String command) async {
+    Uint8List bytes;
     try {
-      final session = await client.shell(
-        pty: const SSHPtyConfig(width: 80, height: 25),
-      );
-      return _DartSshSessionHandle(client, session);
-    } catch (e, st) {
-      appLog("SSH session build failed", e, st);
-      // The client owns a socket and a keepalive timer, and the handle that
-      // would have closed them was never built.
-      client.close();
-      rethrow;
+      bytes = await _lease.client.run(command, stderr: false);
+    } on SSHChannelOpenError {
+      final separate = await _pool.separated(_server, _lease);
+      if (separate == null) rethrow;
+      _lease = separate;
+      if (_closed) separate.release();
+      bytes = await separate.client.run(command, stderr: false);
     }
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  @override
+  void close() {
+    _closed = true;
+    _lease.release();
   }
 }
 
 class _DartSshSessionHandle implements SshSessionHandle {
-  final SSHClient _client;
+  final SshLease _lease;
   final SSHSession _session;
   final _output = StreamController<String>();
 
-  _DartSshSessionHandle(this._client, this._session) {
+  _DartSshSessionHandle(this._lease, this._session) {
     // session.done already drives the disconnect state, so end output quietly.
     _session.stdout
         .cast<List<int>>()
@@ -80,6 +111,6 @@ class _DartSshSessionHandle implements SshSessionHandle {
   @override
   Future<void> close() async {
     _session.close();
-    _client.close();
+    _lease.release();
   }
 }

@@ -115,10 +115,7 @@ abstract interface class SftpSession {
 }
 
 abstract interface class SftpRepository {
-  Future<SftpSession> connect(
-    SshServer server, {
-    String? password,
-    String? privateKey,
-    String? keyPassphrase,
-  });
+  // [dedicated] signs in separately instead of sharing the server's connection.
+  // Transfers need it: stopping a stalled one cuts the connection.
+  Future<SftpSession> connect(SshServer server, {bool dedicated = false});
 }

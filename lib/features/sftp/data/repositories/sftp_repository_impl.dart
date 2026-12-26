@@ -9,47 +9,35 @@ import 'package:sshub/core/logging/app_log.dart';
 import 'package:sshub/features/sftp/domain/entities/remote_file.dart';
 import 'package:sshub/features/sftp/domain/entities/remote_path.dart';
 import 'package:sshub/features/sftp/domain/repositories/sftp_repository.dart';
-import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
+import 'package:sshub/features/ssh/data/datasources/ssh_connection_pool.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 
 class SftpRepositoryImpl implements SftpRepository {
-  final SshClientFactory _clients;
-  const SftpRepositoryImpl(this._clients);
+  final SshConnectionPool _pool;
+  const SftpRepositoryImpl(this._pool);
 
   @override
   Future<SftpSession> connect(
     SshServer server, {
-    String? password,
-    String? privateKey,
-    String? keyPassphrase,
+    bool dedicated = false,
   }) async {
-    // A dedicated connection rather than a channel on a terminal tab: file
-    // browsing must not depend on a shell being open, or die when it exits.
-    final client = await _clients.authenticated(
+    final (sftp, lease) = await _pool.open(
       server,
-      password: password,
-      privateKey: privateKey,
-      keyPassphrase: keyPassphrase,
+      (client) => client.sftp(),
+      share: !dedicated,
     );
-    try {
-      final sftp = await client.sftp();
-      return _DartSftpSession(client, sftp);
-    } catch (e, st) {
-      appLog("SFTP session build failed", e, st);
-      // The client owns a socket and a keepalive timer, and the session that
-      // would have closed them was never built.
-      client.close();
-      rethrow;
-    }
+    return _DartSftpSession(lease, sftp);
   }
 }
 
 class _DartSftpSession implements SftpSession {
-  final SSHClient _client;
+  final SshLease _lease;
   final SftpClient _sftp;
 
-  _DartSftpSession(this._client, this._sftp);
+  _DartSftpSession(this._lease, this._sftp);
+
+  SSHClient get _client => _lease.client;
 
   late _TransferControl _transfer = _newTransfer();
 
@@ -945,7 +933,7 @@ class _DartSftpSession implements SftpSession {
   @override
   Future<void> close() async {
     _sftp.close();
-    _client.close();
+    _lease.release();
   }
 
   RemoteFile _toRemoteFile(String directory, SftpName name) {

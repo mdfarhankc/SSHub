@@ -22,11 +22,17 @@ abstract interface class SshSessionHandle {
   Future<void> close();
 }
 
+// Runs one-off commands and returns what they print.
+abstract interface class RemoteCommands {
+  bool get isAlive;
+
+  Future<String> run(String command, {required Duration timeout});
+
+  void close();
+}
+
 abstract interface class SshConnectionRepository {
-  Future<SshSessionHandle> connect(
-    SshServer server, {
-    String? password,
-    String? privateKey,
-    String? keyPassphrase,
-  });
+  Future<SshSessionHandle> connect(SshServer server);
+
+  Future<RemoteCommands> openCommands(SshServer server);
 }

@@ -5,6 +5,7 @@ import 'package:sshub/core/shortcuts/app_shortcuts.dart';
 import 'package:sshub/core/shortcuts/shortcut_actions.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
+import 'package:sshub/core/widgets/content_app_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -89,7 +90,7 @@ class HelpPage extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Help")),
+      appBar: const ContentAppBar("Help"),
       body: SafeArea(
         top: false,
         bottom: false,
@@ -154,7 +155,7 @@ class _ShortcutRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 132,
+            width: 168,
             child: Wrap(
               spacing: 4,
               runSpacing: 4,

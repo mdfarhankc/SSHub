@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sshub/core/widgets/content_app_bar.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_section.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_theme.dart';
@@ -13,7 +14,7 @@ class SettingsDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(section.title)),
+      appBar: ContentAppBar(section.title),
       body: SafeArea(
         child: SettingsJumpScope(
           jump: jump,

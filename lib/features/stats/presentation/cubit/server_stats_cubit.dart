@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sshub/core/logging/app_log.dart';
-import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 import 'package:sshub/features/stats/domain/entities/server_stats.dart';
@@ -25,15 +23,15 @@ class ServerStatsState {
   });
 }
 
-// Opens its own SSH connection to a server and polls it for resource use. CPU
+// Polls a server for resource use over its shared connection. CPU
 // percent is derived from the change between two /proc/stat samples, so it is
 // null on the first reading.
 class ServerStatsCubit extends Cubit<ServerStatsState>
     with WidgetsBindingObserver {
   final SshServer server;
-  final SshClientFactory _clients;
+  final SshConnectionRepository _connections;
 
-  SSHClient? _client;
+  RemoteCommands? _commands;
   Timer? _timer;
   bool _busy = false;
   bool _closed = false;
@@ -49,7 +47,7 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
   static const _maxBackoff = Duration(seconds: 60);
   Duration _backoff = _interval;
 
-  ServerStatsCubit(this.server, this._clients)
+  ServerStatsCubit(this.server, this._connections)
     : super(const ServerStatsState(loading: true)) {
     WidgetsBinding.instance.addObserver(this);
     _tick();
@@ -58,7 +56,7 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
   // Retry from the error state: reconnect if the connection never opened or
   // has dropped, otherwise just read the next sample.
   Future<void> refresh() async {
-    if (_client != null) {
+    if (_commands != null) {
       await _poll();
       return;
     }
@@ -91,14 +89,14 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
     _timer = null;
     if (_closed || _paused) return;
 
-    if (_client == null) {
+    if (_commands == null) {
       await _start();
     } else {
       await _poll();
     }
     if (_closed || _paused) return;
 
-    if (_client != null) {
+    if (_commands != null) {
       _backoff = _interval;
       _scheduleNext(_interval);
     } else if (_everConnected) {
@@ -120,17 +118,12 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
     if (_connecting || _closed) return;
     _connecting = true;
     try {
-      final client = await _clients.authenticated(
-        server,
-        password: server.password.isEmpty ? null : server.password,
-        privateKey: server.privateKey.isEmpty ? null : server.privateKey,
-        keyPassphrase: server.passphrase.isEmpty ? null : server.passphrase,
-      );
+      final commands = await _connections.openCommands(server);
       if (_closed) {
-        client.close();
+        commands.close();
         return;
       }
-      _client = client;
+      _commands = commands;
       _everConnected = true;
       await _poll();
     } catch (e, st) {
@@ -149,21 +142,23 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
   }
 
   Future<void> _poll() async {
-    final client = _client;
-    if (client == null || _busy || _closed) return;
+    final commands = _commands;
+    if (commands == null || _busy || _closed) return;
     _busy = true;
     try {
-      final out = await client
-          .run(_command)
-          .timeout(const Duration(seconds: 10));
-      final stats = _parse(utf8.decode(out, allowMalformed: true));
+      final out = await commands.run(
+        _command,
+        timeout: const Duration(seconds: 10),
+      );
+      final stats = _parse(out);
       if (!isClosed) emit(ServerStatsState(stats: stats));
     } catch (e, st) {
       appLog("Server stats poll failed", e, st);
       // A dead connection is dropped so the next tick reconnects; a merely slow
       // command keeps the last snapshot on screen.
-      if (client.isClosed) {
-        _client = null;
+      if (!commands.isAlive) {
+        commands.close();
+        _commands = null;
         _prevCpu = null;
       }
       if (state.stats == null) {
@@ -311,7 +306,7 @@ class ServerStatsCubit extends Cubit<ServerStatsState>
     _closed = true;
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    _client?.close();
+    _commands?.close();
     return super.close();
   }
 }

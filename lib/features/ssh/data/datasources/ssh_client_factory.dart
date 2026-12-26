@@ -20,15 +20,21 @@ class SshClientFactory {
   final LoginPrompter _prompter;
   const SshClientFactory(this._knownHosts, this._prompter);
 
-  Future<SSHClient> authenticated(
-    SshServer server, {
-    String? password,
-    String? privateKey,
-    String? keyPassphrase,
-  }) async {
-    final identities = privateKey == null || privateKey.isEmpty
-        ? null
-        : _identities(privateKey, keyPassphrase);
+  Future<SSHClient> authenticated(SshServer server) async {
+    final usesKey = server.authType == AuthType.key;
+    if ((usesKey ? server.privateKey : server.password).isEmpty) {
+      throw SshConnectionException(
+        "No stored ${usesKey ? 'private key' : 'password'} "
+        "for ${server.label}.",
+      );
+    }
+    final password = usesKey ? null : server.password;
+    final identities = usesKey
+        ? _identities(
+            server.privateKey,
+            server.passphrase.isEmpty ? null : server.passphrase,
+          )
+        : null;
     try {
       final socket = await SSHSocket.connect(
         server.host,

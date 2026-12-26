@@ -10,8 +10,8 @@ SSHub is a fast, minimal SSH client for the desktop, built with Flutter. Save yo
 - Password or SSH key authentication (OpenSSH, RSA, or EC keys, with an optional key passphrase), plus servers that ask for a one-time code at sign-in
 - Host key verification: SSHub remembers each server's fingerprint per key type and refuses to connect if it changes, with a deliberate "forget host key" action for servers you rebuilt
 - Full in-app terminal powered by `dartssh2` + `xterm`, with copy / paste, select all, and find-in-scrollback
-- Tabbed sessions: up to ten servers open at once, each keeping its own scrollback, with keyboard switching
-- SFTP file browser: browse in a list or a grid, upload and download files or whole folders, rename, delete, create folders, search the current folder, edit permissions and ownership, and multi-select for batch download and delete, over its own connection
+- Tabbed sessions: up to ten servers open at once, each keeping its own scrollback, with keyboard switching. Tabs on the same server share one sign-in; transfers use their own connection
+- SFTP file browser: browse in a list or a grid, upload and download files or whole folders, rename, delete, create folders, search the current folder, edit permissions and ownership, and multi-select for batch download and delete
 - Transfer queue: queue up many uploads and downloads to run in turn, pause or resume a single-file transfer from where it stopped, and recover from a dropped connection on its own
 - Jump to any folder by typing its path in the file browser, with folder-name autocomplete
 - Read-only mode, on by default, so the file browser cannot change anything on the server until you unlock it

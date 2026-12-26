@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/update/update_cubit.dart';
+import 'package:sshub/core/widgets/content_app_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/pages/settings_detail_page.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_search_field.dart';
@@ -71,7 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final twoPane = MediaQuery.sizeOf(context).width >= _twoPaneWidth;
 
     return Scaffold(
-      appBar: twoPane ? null : AppBar(title: const Text("Settings")),
+      appBar: twoPane ? null : const ContentAppBar("Settings"),
       body: SafeArea(
         child: Builder(
           builder: (context) {
@@ -80,12 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 if (twoPane) const _SidebarHeader(),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    twoPane ? 12 : 16,
-                    8,
-                    twoPane ? 12 : 16,
-                    8,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: SettingsSearchField(
                     controller: _search,
                     onChanged: (_) => setState(() {}),
@@ -102,7 +98,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           onTap: (m) => _open(m, twoPane: twoPane),
                         )
                       : ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           children: [
                             for (final section in sections)
                               _SectionTile(
@@ -120,27 +116,34 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             );
             if (!twoPane) return sidebar;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(width: 272, child: sidebar),
-                Expanded(
-                  child: SettingsJumpScope(
-                    jump: _jump,
-                    child: AnimatedSwitcher(
-                      duration: Duration(milliseconds: still ? 0 : 180),
-                      layoutBuilder: (current, previous) => Stack(
-                        fit: StackFit.expand,
-                        children: [...previous, ?current],
-                      ),
-                      child: _DetailPane(
-                        key: ValueKey(current.title),
-                        section: current,
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppTheme.maxContentWidth,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 272, child: sidebar),
+                    Expanded(
+                      child: SettingsJumpScope(
+                        jump: _jump,
+                        child: AnimatedSwitcher(
+                          duration: Duration(milliseconds: still ? 0 : 180),
+                          layoutBuilder: (current, previous) => Stack(
+                            fit: StackFit.expand,
+                            children: [...previous, ?current],
+                          ),
+                          child: _DetailPane(
+                            key: ValueKey(current.title),
+                            section: current,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         ),
@@ -154,16 +157,15 @@ class _SidebarHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 16, 12, 4),
+    padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
     child: Row(
       children: [
         const BackButton(),
         const SizedBox(width: 4),
         Text(
           "Settings",
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     ),
@@ -307,7 +309,7 @@ class _DetailPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(28, 21, 40, 64),
+      padding: const EdgeInsets.fromLTRB(28, 12, 16, 64),
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(

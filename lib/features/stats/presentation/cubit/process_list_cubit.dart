@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sshub/core/logging/app_log.dart';
-import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 import 'package:sshub/features/ssh/domain/repositories/ssh_connection_repository.dart';
 import 'package:sshub/features/stats/domain/entities/server_stats.dart';
@@ -29,20 +27,20 @@ class ProcessListState {
   static const initialLimit = 10;
 }
 
-// Fetches the full process list on demand over its own connection: an initial
+// Fetches the full process list on demand over the shared connection: an initial
 // page, then larger pages as the user asks. It does not poll, so it adds no
 // steady load beyond the one command per tap.
 class ProcessListCubit extends Cubit<ProcessListState> {
   final SshServer server;
-  final SshClientFactory _clients;
+  final SshConnectionRepository _connections;
 
-  SSHClient? _client;
+  RemoteCommands? _commands;
   bool _closed = false;
   bool _busy = false;
 
   static const _pageSize = 15;
 
-  ProcessListCubit(this.server, this._clients)
+  ProcessListCubit(this.server, this._connections)
     : super(const ProcessListState()) {
     _load(ProcessListState.initialLimit, initial: true);
   }
@@ -78,26 +76,24 @@ class ProcessListCubit extends Cubit<ProcessListState> {
       ));
     }
     try {
-      var client = _client;
-      if (client == null) {
-        client = await _clients.authenticated(
-          server,
-          password: server.password.isEmpty ? null : server.password,
-          privateKey: server.privateKey.isEmpty ? null : server.privateKey,
-          keyPassphrase: server.passphrase.isEmpty ? null : server.passphrase,
-        );
-        _client = client;
+      var commands = _commands;
+      if (commands == null || !commands.isAlive) {
+        commands?.close();
+        commands = _commands = await _connections.openCommands(server);
       }
       if (_closed) {
-        client.close();
+        commands.close();
         return;
       }
       // Over-fetch by one row so we can tell whether more remain.
       final command =
           "ps -eo pid,pcpu,pmem,rss,args --sort=-pcpu 2>/dev/null "
           "| grep -v -e '--sort=-pcpu' | head -n ${limit + 2}";
-      final out = await client.run(command).timeout(const Duration(seconds: 12));
-      final rows = _parse(utf8.decode(out, allowMalformed: true));
+      final out = await commands.run(
+        command,
+        timeout: const Duration(seconds: 12),
+      );
+      final rows = _parse(out);
       if (!isClosed) {
         emit(ProcessListState(
           processes: rows.take(limit).toList(),
@@ -151,7 +147,7 @@ class ProcessListCubit extends Cubit<ProcessListState> {
   @override
   Future<void> close() {
     _closed = true;
-    _client?.close();
+    _commands?.close();
     return super.close();
   }
 }
