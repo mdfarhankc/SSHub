@@ -8,6 +8,7 @@ import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/providers/app_bloc_providers.dart';
 import 'package:sshub/core/router/app_router.dart';
 import 'package:sshub/core/theme/app_theme.dart';
+import 'package:sshub/core/update/update_ready_toast.dart';
 import 'package:sshub/features/settings/domain/entities/app_settings.dart';
 import 'package:sshub/features/settings/domain/repositories/settings_repository.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
@@ -42,11 +43,14 @@ class MyApp extends StatelessWidget {
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
             themeMode: themeMode,
+            navigatorKey: AppRouter.navigatorKey,
             onGenerateRoute: AppRouter.onGenerateRoute,
             initialRoute: SplashPage.route,
             builder: (context, child) {
               final content = AppLockGate(
-                child: child ?? const SizedBox.shrink(),
+                child: UpdateReadyToast(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               );
               return BlocSelector<SettingsCubit, SettingsState, double>(
                 selector: (state) => state.settings.uiScale,

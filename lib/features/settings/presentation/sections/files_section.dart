@@ -7,8 +7,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:sshub/features/settings/presentation/widgets/settings_divider.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_dropdown.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_reset_row.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
 
 class FilesSection extends StatelessWidget {
@@ -27,40 +28,38 @@ class FilesSection extends StatelessWidget {
           description: "Where files and folders from the browser are saved.",
           children: [
             SettingsRow(
+              icon: LucideIcons.folderDown,
               title: "Download folder",
               subtitle:
                   settings.downloadDirectory ??
                   "Using the system downloads folder.",
-              stack: true,
               control: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _choose(context, cubit),
-                      icon: const Icon(LucideIcons.folderOpen, size: 18),
-                      label: const Text("Change"),
-                    ),
-                  ),
                   if (settings.downloadDirectory != null) ...[
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => cubit.updateDownloadDirectory(null),
-                        child: const Text("Reset"),
-                      ),
+                    TextButton(
+                      onPressed: () => cubit.updateDownloadDirectory(null),
+                      child: const Text("Use default"),
                     ),
+                    const SizedBox(width: 8),
                   ],
+                  OutlinedButton(
+                    onPressed: () => _choose(context, cubit),
+                    child: const Text("Change"),
+                  ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         SettingsGroup(
           label: "Browser defaults",
           description: "How the file browser opens for a new server.",
           children: [
             SettingsRow(
+              icon: LucideIcons.lock,
               title: "Read-only by default",
               subtitle: "Block changes until you unlock a server's browser.",
               keepInline: true,
@@ -69,8 +68,8 @@ class FilesSection extends StatelessWidget {
                 onChanged: cubit.updateSftpReadOnly,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.eye,
               title: "Show hidden files",
               subtitle: "Reveal dotfiles in the listing.",
               keepInline: true,
@@ -79,8 +78,8 @@ class FilesSection extends StatelessWidget {
                 onChanged: cubit.updateSftpShowHidden,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.layoutGrid,
               title: "Grid view",
               subtitle: "Open the browser as a grid instead of a list.",
               keepInline: true,
@@ -91,7 +90,7 @@ class FilesSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         SettingsGroup(
           label: "File viewer",
           description:
@@ -100,25 +99,30 @@ class FilesSection extends StatelessWidget {
               "show a preview of the start; download a file to open all of it.",
           children: [
             SettingsRow(
+              icon: LucideIcons.fileText,
               title: "Maximum file size",
               subtitle: "Bigger files open as a truncated preview.",
               keepInline: true,
-              control: DropdownButton<int>(
+              control: SettingsDropdown<int>(
                 value: settings.fileViewerMaxMb,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final mb
-                      in ({1, 2, 5, 10, 20, settings.fileViewerMaxMb}.toList()
-                        ..sort()))
-                    DropdownMenuItem(value: mb, child: Text("$mb MB")),
+                width: 120,
+                options: [
+                  for (final mb in ({
+                    1,
+                    2,
+                    5,
+                    10,
+                    20,
+                    settings.fileViewerMaxMb,
+                  }.toList()..sort()))
+                    (mb, "$mb MB"),
                 ],
-                onChanged: (v) {
-                  if (v != null) cubit.updateFileViewerMaxMb(v);
-                },
+                onChanged: cubit.updateFileViewerMaxMb,
               ),
             ),
           ],
         ),
+        SettingsResetRow(onReset: cubit.resetFiles),
       ],
     );
   }

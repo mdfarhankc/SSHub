@@ -44,6 +44,7 @@ class AppSettings extends Equatable {
   // leaving the app; -1 never auto-locks (only a cold start does).
   final int autoLockMinutes;
 
+  final bool autoDownloadUpdates;
   final bool onboardingComplete;
   final bool sftpShowHidden;
   final bool sftpGridView;
@@ -86,6 +87,7 @@ class AppSettings extends Equatable {
     this.lockSnippetReveal = false,
     this.lockedTags = const {},
     this.autoLockMinutes = 0,
+    this.autoDownloadUpdates = false,
     this.onboardingComplete = false,
     this.sftpShowHidden = false,
     this.sftpGridView = false,
@@ -117,6 +119,7 @@ class AppSettings extends Equatable {
     bool? lockSnippetReveal,
     Set<String>? lockedTags,
     int? autoLockMinutes,
+    bool? autoDownloadUpdates,
     bool? onboardingComplete,
     bool? sftpShowHidden,
     bool? sftpGridView,
@@ -148,6 +151,7 @@ class AppSettings extends Equatable {
     lockSnippetReveal: lockSnippetReveal ?? this.lockSnippetReveal,
     lockedTags: lockedTags ?? this.lockedTags,
     autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+    autoDownloadUpdates: autoDownloadUpdates ?? this.autoDownloadUpdates,
     onboardingComplete: onboardingComplete ?? this.onboardingComplete,
     sftpShowHidden: sftpShowHidden ?? this.sftpShowHidden,
     sftpGridView: sftpGridView ?? this.sftpGridView,
@@ -182,6 +186,7 @@ class AppSettings extends Equatable {
     lockSnippetReveal,
     lockedTags,
     autoLockMinutes,
+    autoDownloadUpdates,
     onboardingComplete,
     sftpShowHidden,
     sftpGridView,

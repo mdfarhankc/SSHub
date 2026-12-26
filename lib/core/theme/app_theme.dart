@@ -36,11 +36,37 @@ abstract final class AppTheme {
     ];
   }
 
+  // The surface is repeated in the Windows, Android and iOS launch screens.
+  static ColorScheme _neutralDark(ColorScheme seeded) => seeded.copyWith(
+    primary: const Color(0xFF00E599),
+    onPrimary: const Color(0xFF00251A),
+    primaryContainer: const Color(0xFF0B3D2C),
+    onPrimaryContainer: const Color(0xFF9DF5D3),
+    surface: const Color(0xFF0A0A0A),
+    surfaceDim: const Color(0xFF0A0A0A),
+    surfaceBright: const Color(0xFF303030),
+    surfaceContainerLowest: const Color(0xFF050505),
+    surfaceContainerLow: const Color(0xFF141414),
+    surfaceContainer: const Color(0xFF181818),
+    surfaceContainerHigh: const Color(0xFF202020),
+    surfaceContainerHighest: const Color(0xFF282828),
+    onSurface: const Color(0xFFF5F5F5),
+    onSurfaceVariant: const Color(0xFFA3A3A3),
+    outline: const Color(0xFF6B6B6B),
+    outlineVariant: const Color(0xFF2B2B2B),
+    inverseSurface: const Color(0xFFEDEDED),
+    onInverseSurface: const Color(0xFF1A1A1A),
+    surfaceTint: Colors.transparent,
+  );
+
   static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
+    final seeded = ColorScheme.fromSeed(
       seedColor: const Color(0xFF00E599),
       brightness: brightness,
     ).copyWith(error: const Color(0xFFE5484D), onError: Colors.white);
+    final scheme = brightness == Brightness.dark
+        ? _neutralDark(seeded)
+        : seeded;
 
     final buttonShape = WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusMd)),
@@ -118,6 +144,14 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(shape: buttonShape),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
+        ),
       ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainer,

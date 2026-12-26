@@ -10,9 +10,11 @@ import 'package:sshub/core/responsive/responsive.dart';
 import 'package:sshub/core/shortcuts/app_shortcuts.dart';
 import 'package:sshub/core/shortcuts/shortcut_actions.dart';
 import 'package:sshub/core/theme/app_theme.dart';
+import 'package:sshub/core/widgets/app_card.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
+import 'package:sshub/core/widgets/brand_title.dart';
 import 'package:sshub/core/widgets/command_palette.dart';
-import 'package:sshub/core/widgets/page_title.dart';
+import 'package:sshub/core/widgets/empty_state.dart';
 import 'package:sshub/features/help/presentation/pages/help_page.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/pages/settings_page.dart';
@@ -366,7 +368,7 @@ class _HomePageState extends State<HomePage> {
                                 bottom: 16,
                               ),
                               expandedTitleScale: 1.6,
-                              title: const PageTitle("SSHub"),
+                              title: const BrandTitle(),
                               background: showStats
                                   ? Align(
                                       alignment: Alignment.bottomRight,
@@ -563,48 +565,43 @@ class _HiddenServersBar extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 4),
-      child: Material(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        child: InkWell(
-          onTap: revealed ? onHide : onReveal,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  revealed ? LucideIcons.eye : LucideIcons.eyeOff,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    revealed
-                        ? "Showing hidden servers"
-                        : "$count ${count == 1 ? 'server' : 'servers'} hidden",
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  revealed ? "Hide" : "Show",
+      child: AppCard(
+        onTap: revealed ? onHide : onReveal,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                revealed ? LucideIcons.eye : LucideIcons.eyeOff,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  revealed
+                      ? "Showing hidden servers"
+                      : "$count ${count == 1 ? 'server' : 'servers'} hidden",
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  revealed ? LucideIcons.lock : LucideIcons.fingerprint,
-                  size: 14,
+              ),
+              Text(
+                revealed ? "Hide" : "Show",
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.primary,
+                  fontWeight: FontWeight.bold,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                revealed ? LucideIcons.lock : LucideIcons.fingerprint,
+                size: 14,
+                color: scheme.primary,
+              ),
+            ],
           ),
         ),
       ),
@@ -629,6 +626,7 @@ class _TagFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     Widget chip(String label, String? value) {
       final isSelected = selected == value;
       return Padding(
@@ -638,6 +636,16 @@ class _TagFilterBar extends StatelessWidget {
             label: Text(label),
             selected: isSelected,
             onSelected: (_) => onSelected(isSelected ? null : value),
+            showCheckmark: false,
+            backgroundColor: scheme.surface,
+            selectedColor: scheme.surfaceContainerHighest,
+            side: BorderSide(color: scheme.outlineVariant),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+            ),
+            labelStyle: TextStyle(
+              color: isSelected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
             visualDensity: VisualDensity.compact,
           ),
         ),
@@ -678,12 +686,12 @@ class _HeaderStat extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: scheme.primary),
+          Icon(icon, size: 16, color: scheme.onSurfaceVariant),
           const SizedBox(width: 6),
           Text(
             value,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (!compact) ...[
@@ -710,8 +718,6 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final icon = hidden
         ? LucideIcons.eyeOff
         : (searching ? LucideIcons.searchX : LucideIcons.server);
@@ -723,53 +729,20 @@ class _EmptyState extends StatelessWidget {
         : (searching
               ? "We couldn't find any servers matching your search query. Try something else?"
               : "Start by adding your first SSH server to manage it from SSHub.");
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 64, color: scheme.primary),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            if (!searching && !hidden) ...[
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: () {
-                  ServerDialog.show(context).then((result) {
-                    if (result != null && context.mounted) {
-                      context.read<ServerListBloc>().add(ServerAdded(result));
-                    }
-                  });
-                },
-                icon: const Icon(LucideIcons.plus),
-                label: const Text("Add your first server"),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final canAdd = !searching && !hidden;
+    return EmptyState(
+      icon: icon,
+      title: title,
+      message: body,
+      actionLabel: canAdd ? "Add your first server" : null,
+      onAction: canAdd
+          ? () async {
+              final result = await ServerDialog.show(context);
+              if (result != null && context.mounted) {
+                context.read<ServerListBloc>().add(ServerAdded(result));
+              }
+            }
+          : null,
     );
   }
 }
@@ -809,8 +782,8 @@ class _SkeletonCardState extends State<_SkeletonCard>
 
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: scheme.outlineVariant),
       ),
       padding: const EdgeInsets.all(16),

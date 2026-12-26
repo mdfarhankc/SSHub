@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/theme/app_colors.dart';
 import 'package:sshub/core/theme/app_theme.dart';
-import 'package:sshub/core/theme/server_colors.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/core/widgets/context_menu_area.dart';
 import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart';
@@ -143,11 +142,12 @@ class _ServerCardState extends State<ServerCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = ServerColors.resolve(server.colorValue, scheme);
-    final isDark = theme.brightness == Brightness.dark;
+    final custom = server.colorValue;
+    final accent = custom == null ? scheme.onSurface : Color(custom);
 
     return ContextMenuArea(
       key: _menuKey,
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       actions: [
         ContextMenuAction(
           icon: LucideIcons.terminal,
@@ -188,26 +188,16 @@ class _ServerCardState extends State<ServerCard> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+            color: _hovering
+                ? scheme.surfaceContainerHigh
+                : scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(
-              color: _hovering
-                  ? accent.withValues(alpha: 0.5)
-                  : scheme.outlineVariant,
-              width: _hovering ? 2 : 1,
+              color: _hovering ? scheme.outline : scheme.outlineVariant,
             ),
-            boxShadow: _hovering
-                ? [
-                    BoxShadow(
-                      color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ]
-                : AppTheme.cardShadow(theme.brightness),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -219,24 +209,21 @@ class _ServerCardState extends State<ServerCard> {
                     children: [
                       Row(
                         children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusMd,
-                                  ),
-                                ),
-                                child: Icon(
-                                  LucideIcons.terminal,
-                                  size: 20,
-                                  color: accent,
-                                ),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: custom == null
+                                  ? scheme.surfaceContainerHighest
+                                  : accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusSm,
                               ),
-                            ],
+                            ),
+                            child: Icon(
+                              LucideIcons.terminal,
+                              size: 20,
+                              color: accent,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -248,7 +235,7 @@ class _ServerCardState extends State<ServerCard> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
@@ -284,7 +271,7 @@ class _ServerCardState extends State<ServerCard> {
                         ),
                       if (server.tags.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        _TagChips(tags: server.tags, accent: accent),
+                        _TagChips(tags: server.tags),
                       ],
                       const Spacer(),
                       Row(
@@ -302,8 +289,7 @@ class _ServerCardState extends State<ServerCard> {
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.end,
                               style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: scheme.onSurfaceVariant,
                               ),
                             ),
@@ -336,12 +322,12 @@ class _ServerCardState extends State<ServerCard> {
 // the card keeps its fixed height regardless of how many tags a server carries.
 class _TagChips extends StatelessWidget {
   final List<String> tags;
-  final Color accent;
-  const _TagChips({required this.tags, required this.accent});
+  const _TagChips({required this.tags});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     const maxShown = 3;
     final shown = tags.take(maxShown).toList();
     final extra = tags.length - shown.length;
@@ -349,7 +335,7 @@ class _TagChips extends StatelessWidget {
     Widget pill(String text) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       ),
       child: Text(
@@ -359,8 +345,8 @@ class _TagChips extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelSmall?.copyWith(
           fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: accent,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -394,31 +380,27 @@ class _StatusPill extends StatelessWidget {
       Reachability.checking => (colors.warning, "Checking"),
       Reachability.unknown => (scheme.onSurfaceVariant, "Unknown"),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

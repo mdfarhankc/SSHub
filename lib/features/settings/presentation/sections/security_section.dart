@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:sshub/core/auth/local_auth_service.dart';
 import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/security/secure_platform.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:sshub/features/settings/presentation/widgets/settings_divider.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_dropdown.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
@@ -30,100 +30,99 @@ class SecuritySection extends StatelessWidget {
     final settings = context.watch<SettingsCubit>().state.settings;
     final cubit = context.read<SettingsCubit>();
     final auth = sl<LocalAuthService>();
-    final tags =
-        <String>{
-          for (final s in context.watch<ServerListBloc>().state.servers)
-            ...s.tags,
-        }.toList()..sort();
+    final tags = <String>{
+      for (final s in context.watch<ServerListBloc>().state.servers) ...s.tags,
+    }.toList()..sort();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsGroup(
           children: [
-        SettingsRow(
-          title: "App lock",
-          subtitle: "Protect SSHub with biometric or device lock.",
-          keepInline: true,
-          control: Switch(
-            value: settings.appLockEnabled,
-            onChanged: (value) => _toggleLock(context, cubit, auth, value),
-          ),
-        ),
-        if (SecurePlatform.canBlockScreenshots) ...[
-          const SettingsDivider(),
-          SettingsRow(
-            title: "Block screenshots",
-            subtitle: Platform.isAndroid
-                ? "Hide SSHub from screenshots and the recent apps preview."
-                : "Hide SSHub from screenshots and screen recording.",
-            keepInline: true,
-            control: Switch(
-              value: settings.blockScreenshots,
-              onChanged: cubit.updateBlockScreenshots,
+            SettingsRow(
+              icon: LucideIcons.lock,
+              title: "App lock",
+              subtitle: "Protect SSHub with biometric or device lock.",
+              keepInline: true,
+              control: Switch(
+                value: settings.appLockEnabled,
+                onChanged: (value) => _toggleLock(context, cubit, auth, value),
+              ),
             ),
-          ),
-        ],
-        if (settings.appLockEnabled) ...[
-          const SettingsDivider(),
-          SettingsRow(
-            title: "Auto-lock",
-            subtitle: "Re-lock after this long away or idle.",
-            control: SettingsDropdown<int>(
-              value:
-                  _autoLockOptions.any((o) => o.$1 == settings.autoLockMinutes)
-                  ? settings.autoLockMinutes
-                  : 0,
-              options: _autoLockOptions,
-              onChanged: cubit.updateAutoLockMinutes,
-            ),
-          ),
-          const SettingsDivider(),
-          SettingsRow(
-            title: "Lock password reveal",
-            subtitle: "Authenticate before viewing saved passwords.",
-            keepInline: true,
-            control: Switch(
-              value: settings.lockPasswordReveal,
-              onChanged: cubit.updateLockPasswordReveal,
-            ),
-          ),
-          const SettingsDivider(),
-          SettingsRow(
-            title: "Lock snippet reveal",
-            subtitle: "Authenticate before viewing saved snippet values.",
-            keepInline: true,
-            control: Switch(
-              value: settings.lockSnippetReveal,
-              onChanged: cubit.updateLockSnippetReveal,
-            ),
-          ),
-        ],
+            if (SecurePlatform.canBlockScreenshots) ...[
+              SettingsRow(
+                icon: LucideIcons.eyeOff,
+                title: "Block screenshots",
+                subtitle: Platform.isAndroid
+                    ? "Hide SSHub from screenshots and the recent apps preview."
+                    : "Hide SSHub from screenshots and screen recording.",
+                keepInline: true,
+                control: Switch(
+                  value: settings.blockScreenshots,
+                  onChanged: cubit.updateBlockScreenshots,
+                ),
+              ),
+            ],
+            if (settings.appLockEnabled) ...[
+              SettingsRow(
+                icon: LucideIcons.timer,
+                title: "Auto-lock",
+                subtitle: "Re-lock after this long away or idle.",
+                control: SettingsDropdown<int>(
+                  value:
+                      _autoLockOptions.any(
+                        (o) => o.$1 == settings.autoLockMinutes,
+                      )
+                      ? settings.autoLockMinutes
+                      : 0,
+                  options: _autoLockOptions,
+                  onChanged: cubit.updateAutoLockMinutes,
+                ),
+              ),
+              SettingsRow(
+                icon: LucideIcons.keyRound,
+                title: "Lock password reveal",
+                subtitle: "Authenticate before viewing saved passwords.",
+                keepInline: true,
+                control: Switch(
+                  value: settings.lockPasswordReveal,
+                  onChanged: cubit.updateLockPasswordReveal,
+                ),
+              ),
+              SettingsRow(
+                icon: LucideIcons.zap,
+                title: "Lock snippet reveal",
+                subtitle: "Authenticate before viewing saved snippet values.",
+                keepInline: true,
+                control: Switch(
+                  value: settings.lockSnippetReveal,
+                  onChanged: cubit.updateLockSnippetReveal,
+                ),
+              ),
+            ],
           ],
         ),
         if (settings.appLockEnabled && tags.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 28),
           SettingsGroup(
             label: "Locked tags",
             description:
                 "Servers with a locked tag stay hidden on Home until you "
                 "unlock them with your device lock.",
             children: [
-              for (var i = 0; i < tags.length; i++) ...[
-                if (i > 0) const SettingsDivider(),
+              for (final tag in tags)
                 SettingsRow(
-                  title: tags[i],
-                  subtitle: settings.lockedTags.contains(tags[i])
+                  icon: LucideIcons.tag,
+                  title: tag,
+                  subtitle: settings.lockedTags.contains(tag)
                       ? "Hidden on Home"
                       : "Visible on Home",
                   keepInline: true,
                   control: Switch(
-                    value: settings.lockedTags.contains(tags[i]),
-                    onChanged: (v) =>
-                        _toggleTag(context, cubit, auth, tags[i], v),
+                    value: settings.lockedTags.contains(tag),
+                    onChanged: (v) => _toggleTag(context, cubit, auth, tag, v),
                   ),
                 ),
-              ],
             ],
           ),
         ],

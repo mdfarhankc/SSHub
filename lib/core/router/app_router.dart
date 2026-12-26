@@ -10,6 +10,8 @@ import 'package:sshub/features/ssh/presentation/pages/workspace_page.dart';
 import 'package:sshub/features/workflows/presentation/pages/workflows_page.dart';
 
 abstract final class AppRouter {
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case SplashPage.route:
@@ -44,7 +46,10 @@ abstract final class AppRouter {
       reverseTransitionDuration: const Duration(milliseconds: 700),
       pageBuilder: (_, _, _) => page,
       transitionsBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOut);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOut,
+        );
         return FadeTransition(
           opacity: curved,
           child: ScaleTransition(

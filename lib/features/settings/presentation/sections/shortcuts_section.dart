@@ -5,7 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sshub/core/shortcuts/shortcut_actions.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:sshub/features/settings/presentation/widgets/settings_divider.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_reset_row.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
 import 'package:sshub/features/settings/presentation/widgets/shortcut_recorder_dialog.dart';
@@ -48,23 +48,11 @@ class ShortcutsSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: overrides.isEmpty
-                    ? null
-                    : () => context.read<SettingsCubit>().resetShortcuts(),
-                icon: const Icon(LucideIcons.rotateCcw, size: 16),
-                label: const Text("Reset all"),
-              ),
-            ),
-            const SizedBox(height: 4),
             for (final entry in categories.entries) ...[
               SettingsGroup(
                 label: entry.key,
                 children: [
                   for (var i = 0; i < entry.value.length; i++) ...[
-                    if (i > 0) const SettingsDivider(),
                     _ShortcutRow(
                       def: entry.value[i],
                       overrides: overrides,
@@ -77,8 +65,14 @@ class ShortcutsSection extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 28),
             ],
+            SettingsResetRow(
+              subtitle: "Every shortcut goes back to its original keys.",
+              onReset: overrides.isEmpty
+                  ? null
+                  : context.read<SettingsCubit>().resetShortcuts,
+            ),
           ],
         );
       },
@@ -102,6 +96,7 @@ class _ShortcutRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final overridden = overrides.containsKey(def.action.name);
     return SettingsRow(
+      icon: LucideIcons.keyboard,
       title: def.label,
       keepInline: true,
       control: Row(

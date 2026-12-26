@@ -11,11 +11,11 @@ class SettingsLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: color ?? theme.colorScheme.onSurfaceVariant,
+        style: theme.textTheme.titleMedium?.copyWith(
+          color: color ?? theme.colorScheme.onSurface,
           fontWeight: FontWeight.w600,
         ),
       ),

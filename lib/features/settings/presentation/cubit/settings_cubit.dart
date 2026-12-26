@@ -151,6 +151,46 @@ class SettingsCubit extends Cubit<SettingsState> {
   void resetShortcuts() =>
       _update(state.settings.copyWith(shortcutOverrides: const {}));
 
+  void updateAutoDownloadUpdates(bool enabled) =>
+      _update(state.settings.copyWith(autoDownloadUpdates: enabled));
+
+  static const _defaults = AppSettings();
+
+  void resetAppearance() => _update(
+    state.settings.copyWith(
+      themeMode: _defaults.themeMode,
+      uiScale: _defaults.uiScale,
+      terminalFontFamily: _defaults.terminalFontFamily,
+      terminalFontSize: _defaults.terminalFontSize,
+      terminalColorScheme: _defaults.terminalColorScheme,
+      terminalScrollback: _defaults.terminalScrollback,
+      cursorStyle: _defaults.cursorStyle,
+      bellVisual: _defaults.bellVisual,
+      bellSound: _defaults.bellSound,
+      closeSessionOnBack: _defaults.closeSessionOnBack,
+      copyOnSelect: _defaults.copyOnSelect,
+      pasteOnRightClick: _defaults.pasteOnRightClick,
+      reduceMotion: _defaults.reduceMotion,
+    ),
+  );
+
+  void resetFiles() => _update(
+    state.settings.copyWith(
+      clearDownloadDirectory: true,
+      sftpReadOnly: _defaults.sftpReadOnly,
+      sftpShowHidden: _defaults.sftpShowHidden,
+      sftpGridView: _defaults.sftpGridView,
+      fileViewerMaxMb: _defaults.fileViewerMaxMb,
+    ),
+  );
+
+  void resetConnections() => _update(
+    state.settings.copyWith(
+      defaultPort: _defaults.defaultPort,
+      defaultUsername: _defaults.defaultUsername,
+    ),
+  );
+
   Future<void> completeOnboarding() =>
       _update(state.settings.copyWith(onboardingComplete: true));
 

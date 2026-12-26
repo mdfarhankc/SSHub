@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:sshub/core/auth/local_auth_service.dart';
 import 'package:sshub/core/di/service_locator.dart';
-import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
 import 'package:sshub/features/snippets/domain/repositories/snippet_repository.dart';
 import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart';
 import 'package:sshub/features/ssh/data/datasources/known_hosts_datasource.dart';
@@ -61,39 +63,18 @@ class DangerZoneSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.errorContainer.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-        border: Border.all(color: scheme.error.withValues(alpha: 0.2)),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Delete all data",
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  "Wipe every server, key, snippet and remembered host key.",
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          OutlinedButton(
+    final scheme = Theme.of(context).colorScheme;
+    return SettingsGroup(
+      label: "Danger zone",
+      labelColor: scheme.error,
+      children: [
+        SettingsRow(
+          icon: LucideIcons.trash2,
+          title: "Delete all data",
+          subtitle: "Wipe every server, key, snippet and remembered host key.",
+          keepInline: true,
+          danger: true,
+          control: OutlinedButton(
             onPressed: () => _confirmClearAll(context),
             style: OutlinedButton.styleFrom(
               foregroundColor: scheme.error,
@@ -101,8 +82,8 @@ class DangerZoneSection extends StatelessWidget {
             ),
             child: const Text("Delete"),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

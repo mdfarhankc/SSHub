@@ -115,7 +115,7 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
                 kGetPreferredBrightnessRegValue, RRF_RT_REG_DWORD, nullptr,
                 &light_mode, &light_mode_size);
     window_class.hbrBackground = CreateSolidBrush(
-        light_mode == 0 ? RGB(0x0F, 0x15, 0x11) : RGB(0xF6, 0xFB, 0xF4));
+        light_mode == 0 ? RGB(0x0A, 0x0A, 0x0A) : RGB(0xF6, 0xFB, 0xF4));
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
     RegisterClass(&window_class);

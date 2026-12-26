@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sshub/core/responsive/responsive.dart';
 import 'package:sshub/core/theme/app_theme.dart';
+import 'package:sshub/core/widgets/search_decoration.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_dialog.dart';
 
@@ -24,7 +25,6 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isMobile = context.isMobile;
 
     final search = TextField(
@@ -33,11 +33,9 @@ class HomeHeader extends StatelessWidget {
       textInputAction: TextInputAction.search,
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
-      decoration: InputDecoration(
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        hintText: "Search your infrastructure...",
-        prefixIcon: const Icon(LucideIcons.search, size: 20),
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: searchDecoration(
+        context,
+        hint: "Search your infrastructure...",
       ),
     );
 
@@ -51,7 +49,7 @@ class HomeHeader extends StatelessWidget {
             icon: const Icon(LucideIcons.plus),
             style: IconButton.styleFrom(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               ),
               padding: const EdgeInsets.all(12),
             ),
@@ -63,15 +61,15 @@ class HomeHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: search),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         FilledButton.icon(
           onPressed: () => _addServer(context),
-          icon: const Icon(LucideIcons.plus, size: 20),
+          icon: const Icon(LucideIcons.plus, size: 18),
           label: const Text("Add Server"),
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
           ),
         ),

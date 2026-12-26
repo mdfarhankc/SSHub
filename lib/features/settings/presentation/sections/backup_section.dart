@@ -8,6 +8,7 @@ import 'package:sshub/features/settings/presentation/cubit/backup_cubit.dart';
 import 'package:sshub/features/settings/presentation/widgets/export_options_dialog.dart';
 import 'package:sshub/features/settings/presentation/widgets/passphrase_dialog.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
 import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
 import 'package:sshub/features/workflows/presentation/bloc/workflow_list_bloc.dart';
@@ -68,29 +69,27 @@ class BackupSection extends StatelessWidget {
     return BlocListener<BackupCubit, BackupState>(
       listener: _onState,
       child: SettingsGroup(
-        description: "Export or import your server configurations securely.",
+        label: "Backup",
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _export(context),
-                    icon: const Icon(LucideIcons.upload),
-                    label: const Text("Export"),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        context.read<BackupCubit>().pickAndImport(),
-                    icon: const Icon(LucideIcons.download),
-                    label: const Text("Import"),
-                  ),
-                ),
-              ],
+          SettingsRow(
+            icon: LucideIcons.upload,
+            title: "Export backup",
+            subtitle:
+                "Save servers, snippets, workflows and settings to a file.",
+            keepInline: true,
+            control: OutlinedButton(
+              onPressed: () => _export(context),
+              child: const Text("Export"),
+            ),
+          ),
+          SettingsRow(
+            icon: LucideIcons.download,
+            title: "Import backup",
+            subtitle: "Restore from a file exported by SSHub.",
+            keepInline: true,
+            control: OutlinedButton(
+              onPressed: () => context.read<BackupCubit>().pickAndImport(),
+              child: const Text("Import"),
             ),
           ),
         ],

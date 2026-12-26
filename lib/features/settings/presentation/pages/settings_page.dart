@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:sshub/core/theme/app_theme.dart';
+import 'package:sshub/core/update/update_cubit.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/pages/settings_detail_page.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_search_field.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_section.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_theme.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -18,50 +23,119 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   // Two panes once there is room for a list beside the detail.
   static const _twoPaneWidth = 840.0;
-  int _selected = 0;
+  final _search = TextEditingController();
+  String _selected = "Appearance";
+  SettingsJump? _jump;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _open(SettingsMatch match, {required bool twoPane}) {
+    final item = match.item;
+    final jump = item == null ? null : SettingsJump(item.target);
+    if (twoPane) {
+      setState(() {
+        _selected = match.section.title;
+        _jump = jump;
+      });
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsDetailPage(section: match.section, jump: jump),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final sections = buildSettingsSections();
-    if (_selected >= sections.length) _selected = 0;
+    // Scoped so typing in a detail field does not rebuild the whole page and
+    // steal focus from the input.
+    final (appLock, still) = context.select<SettingsCubit, (bool, bool)>(
+      (c) => (c.state.settings.appLockEnabled, c.state.settings.reduceMotion),
+    );
+    final sections = buildSettingsSections(
+      appLockEnabled: appLock,
+      canUpdate: context.read<UpdateCubit>().canInstall,
+    );
+    final current = sections.firstWhere(
+      (s) => s.title == _selected,
+      orElse: () => sections.first,
+    );
+    final searching = _search.text.trim().isNotEmpty;
+    final matches = searchSettings(sections, _search.text);
+
+    final twoPane = MediaQuery.sizeOf(context).width >= _twoPaneWidth;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Settings")),
+      appBar: twoPane ? null : AppBar(title: const Text("Settings")),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < _twoPaneWidth) {
-              return _SectionList(
-                sections: sections,
-                onTap: (i) => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SettingsDetailPage(section: sections[i]),
+        child: Builder(
+          builder: (context) {
+            final sidebar = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (twoPane) const _SidebarHeader(),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    twoPane ? 12 : 16,
+                    8,
+                    twoPane ? 12 : 16,
+                    8,
+                  ),
+                  child: SettingsSearchField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: () {
+                      if (matches.isEmpty) return;
+                      _open(matches.first, twoPane: twoPane);
+                    },
                   ),
                 ),
-              );
-            }
+                Expanded(
+                  child: searching
+                      ? _Results(
+                          matches: matches,
+                          onTap: (m) => _open(m, twoPane: twoPane),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                          children: [
+                            for (final section in sections)
+                              _SectionTile(
+                                section: section,
+                                selected: twoPane && section == current,
+                                compact: twoPane,
+                                onTap: () => _open((
+                                  section: section,
+                                  item: null,
+                                ), twoPane: twoPane),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            );
+            if (!twoPane) return sidebar;
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: 320,
-                  child: _SectionList(
-                    sections: sections,
-                    selected: _selected,
-                    onTap: (i) => setState(() => _selected = i),
-                  ),
-                ),
-                const VerticalDivider(width: 1),
+                SizedBox(width: 272, child: sidebar),
                 Expanded(
-                  // Scoped to reduceMotion so typing in a detail field does not
-                  // rebuild the whole page and steal focus from the input.
-                  child: BlocSelector<SettingsCubit, SettingsState, bool>(
-                    selector: (state) => state.settings.reduceMotion,
-                    builder: (context, reduceMotion) => AnimatedSwitcher(
-                      duration: Duration(milliseconds: reduceMotion ? 0 : 180),
+                  child: SettingsJumpScope(
+                    jump: _jump,
+                    child: AnimatedSwitcher(
+                      duration: Duration(milliseconds: still ? 0 : 180),
+                      layoutBuilder: (current, previous) => Stack(
+                        fit: StackFit.expand,
+                        children: [...previous, ?current],
+                      ),
                       child: _DetailPane(
-                        key: ValueKey(sections[_selected].title),
-                        section: sections[_selected],
+                        key: ValueKey(current.title),
+                        section: current,
                       ),
                     ),
                   ),
@@ -75,46 +149,150 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-class _SectionList extends StatelessWidget {
-  final List<SettingsSection> sections;
-  final int? selected;
-  final ValueChanged<int> onTap;
+class _SidebarHeader extends StatelessWidget {
+  const _SidebarHeader();
 
-  const _SectionList({
-    required this.sections,
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 16, 12, 4),
+    child: Row(
+      children: [
+        const BackButton(),
+        const SizedBox(width: 4),
+        Text(
+          "Settings",
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SectionTile extends StatelessWidget {
+  final SettingsSection section;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _SectionTile({
+    required this.section,
+    required this.selected,
+    required this.compact,
     required this.onTap,
-    this.selected,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final twoPane = selected != null;
-    return ListView.builder(
-      padding: EdgeInsets.symmetric(horizontal: twoPane ? 8 : 0, vertical: 8),
-      itemCount: sections.length,
-      itemBuilder: (context, i) {
-        final section = sections[i];
-        final isSelected = selected == i;
-        final base = section.destructive ? scheme.error : null;
-        final accent = isSelected ? scheme.primary : base;
-        return ListTile(
-          shape: twoPane
-              ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
-              : null,
-          selected: isSelected,
-          selectedTileColor: scheme.primary.withValues(alpha: 0.10),
-          leading: Icon(section.icon, color: accent),
-          title: Text(
-            section.title,
-            style: TextStyle(fontWeight: FontWeight.w600, color: accent),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              if (selected)
+                Container(
+                  width: 3,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: compact ? 8 : 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      section.icon,
+                      size: 20,
+                      color: selected ? scheme.primary : scheme.onSurface,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            section.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (!compact)
+                            Text(
+                              section.subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!compact)
+                      Icon(
+                        LucideIcons.chevronRight,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          subtitle: Text(section.subtitle),
-          trailing: twoPane
-              ? null
-              : const Icon(LucideIcons.chevronRight, size: 20),
-          onTap: () => onTap(i),
+        ),
+      ),
+    );
+  }
+}
+
+class _Results extends StatelessWidget {
+  final List<SettingsMatch> matches;
+  final ValueChanged<SettingsMatch> onTap;
+  const _Results({required this.matches, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (matches.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          "No settings found",
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+      itemCount: matches.length,
+      itemBuilder: (context, i) {
+        final (:section, :item) = matches[i];
+        return ListTile(
+          dense: true,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          leading: Icon(section.icon, size: 18, color: scheme.onSurface),
+          title: Text(item?.title ?? section.title),
+          subtitle: Text(item == null ? section.subtitle : section.title),
+          onTap: () => onTap(matches[i]),
         );
       },
     );
@@ -128,33 +306,27 @@ class _DetailPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 48),
-      children: [
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 48, 4, 32),
-                  child: Text(
-                    section.title,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(28, 21, 40, 64),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 940),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                section.title,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                section.body(context),
-                const SizedBox(height: 64),
-              ],
-            ),
+              ),
+              const SizedBox(height: 24),
+              SettingsTheme(child: Builder(builder: section.body)),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

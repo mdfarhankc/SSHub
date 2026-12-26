@@ -20,10 +20,10 @@ class ThemePreviewCards extends StatelessWidget {
     bar: Color(0xFFD4DED9),
   );
   static const _dark = _Palette(
-    background: Color(0xFF0A0E0D),
-    sidebar: Color(0xFF101917),
-    panel: Color(0xFF141C1A),
-    bar: Color(0xFF2A332F),
+    background: Color(0xFF050505),
+    sidebar: Color(0xFF0F0F0F),
+    panel: Color(0xFF181818),
+    bar: Color(0xFF333333),
   );
 
   @override

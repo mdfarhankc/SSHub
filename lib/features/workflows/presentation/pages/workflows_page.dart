@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sshub/core/theme/app_theme.dart';
+import 'package:sshub/core/widgets/app_card.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
+import 'package:sshub/core/widgets/content_app_bar.dart';
 import 'package:sshub/core/widgets/context_menu_area.dart';
+import 'package:sshub/core/widgets/empty_state.dart';
 import 'package:sshub/features/ssh/presentation/bloc/server_list_bloc.dart';
 import 'package:sshub/features/ssh/presentation/widgets/scope_badge.dart';
 import 'package:sshub/features/workflows/domain/entities/workflow.dart';
@@ -76,7 +79,7 @@ class WorkflowsPage extends StatelessWidget {
         s.id: s.label,
     };
     return Scaffold(
-      appBar: AppBar(title: const Text("Workflows")),
+      appBar: const ContentAppBar("Workflows"),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(context),
         icon: const Icon(LucideIcons.plus),
@@ -170,7 +173,7 @@ class _WorkflowTileState extends State<_WorkflowTile> {
 
     return ContextMenuArea(
       key: _menuKey,
-      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       actions: [
         ContextMenuAction(
           icon: LucideIcons.pencil,
@@ -189,79 +192,64 @@ class _WorkflowTileState extends State<_WorkflowTile> {
           destructive: true,
         ),
       ],
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          onTap: widget.onEdit,
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  ),
-                  child: Icon(
-                    LucideIcons.workflow,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              workflow.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+      child: AppCard(
+        onTap: widget.onEdit,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+          child: Row(
+            children: [
+              Icon(LucideIcons.workflow, size: 20, color: scheme.onSurface),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            workflow.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                          if (workflow.hasSecret) ...[
-                            const SizedBox(width: 6),
-                            Icon(
-                              LucideIcons.lock,
-                              size: 13,
-                              color: scheme.primary,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontFamily: AppTheme.mono,
                         ),
-                      ),
-                      if (widget.serverLabel != null) ...[
-                        const SizedBox(height: 6),
-                        ScopeBadge(serverLabel: widget.serverLabel!),
+                        if (workflow.hasSecret) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            LucideIcons.lock,
+                            size: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
                       ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFamily: AppTheme.mono,
+                      ),
+                    ),
+                    if (widget.serverLabel != null) ...[
+                      const SizedBox(height: 6),
+                      ScopeBadge(serverLabel: widget.serverLabel!),
                     ],
-                  ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: "Workflow options",
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(LucideIcons.ellipsis, size: 20),
-                  onPressed: () => _menuKey.currentState?.open(),
-                ),
-              ],
-            ),
+              ),
+              IconButton(
+                tooltip: "Workflow options",
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(LucideIcons.ellipsis, size: 20),
+                onPressed: () => _menuKey.currentState?.open(),
+              ),
+            ],
           ),
         ),
       ),
@@ -305,52 +293,13 @@ class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onAdd});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.workflow,
-                size: 64,
-                color: scheme.primary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              "No workflows yet",
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              "Chain a command with the replies it needs, like a git pull that "
-              "answers the username and password prompts, then run it in one tap.",
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(LucideIcons.plus),
-              label: const Text("Create your first workflow"),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EmptyState(
+    icon: LucideIcons.workflow,
+    title: "No workflows yet",
+    message:
+        "Chain a command with the replies it needs, like a git pull that "
+        "answers the username and password prompts, then run it in one tap.",
+    actionLabel: "Create your first workflow",
+    onAction: onAdd,
+  );
 }

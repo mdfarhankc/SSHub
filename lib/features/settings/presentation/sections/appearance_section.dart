@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:sshub/core/theme/terminal_schemes.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/sections/terminal_preview.dart';
-import 'package:sshub/features/settings/presentation/widgets/settings_divider.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_dropdown.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_group.dart';
-import 'package:sshub/features/settings/presentation/widgets/settings_label.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_reset_row.dart';
 import 'package:sshub/features/settings/presentation/widgets/settings_row.dart';
 import 'package:sshub/features/settings/presentation/widgets/theme_preview_cards.dart';
 
@@ -49,16 +49,21 @@ class AppearanceSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsLabel("Theme"),
-        ThemePreviewCards(
-          value: settings.themeMode,
-          onChanged: cubit.updateThemeMode,
-        ),
-        const SizedBox(height: 36),
-        const SettingsLabel("Interface"),
         SettingsGroup(
+          label: "Theme",
+          children: [
+            ThemePreviewCards(
+              value: settings.themeMode,
+              onChanged: cubit.updateThemeMode,
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        SettingsGroup(
+          label: "Interface",
           children: [
             SettingsRow(
+              icon: LucideIcons.zoomIn,
               title: "Zoom",
               subtitle: "Scale the app text size.",
               control: SettingsDropdown<double>(
@@ -71,18 +76,23 @@ class AppearanceSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 36),
-        const SettingsLabel("Preview"),
-        TerminalPreview(
-          fontFamily: settings.terminalFontFamily,
-          fontSize: settings.terminalFontSize,
-          colorScheme: settings.terminalColorScheme,
-        ),
-        const SizedBox(height: 36),
-        const SettingsLabel("Terminal"),
+        const SizedBox(height: 28),
         SettingsGroup(
+          label: "Preview",
+          children: [
+            TerminalPreview(
+              fontFamily: settings.terminalFontFamily,
+              fontSize: settings.terminalFontSize,
+              colorScheme: settings.terminalColorScheme,
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        SettingsGroup(
+          label: "Terminal",
           children: [
             SettingsRow(
+              icon: LucideIcons.type,
               title: "Font family",
               subtitle: "The typeface used in the terminal.",
               control: SettingsDropdown<String>(
@@ -94,8 +104,8 @@ class AppearanceSection extends StatelessWidget {
                 leading: (f) => _fontSwatch(context, f),
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.palette,
               title: "Color scheme",
               subtitle: "The terminal palette.",
               control: SettingsDropdown<String>(
@@ -108,8 +118,8 @@ class AppearanceSection extends StatelessWidget {
                 leading: (s) => _schemeSwatch(context, s),
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.scrollText,
               title: "Scrollback",
               subtitle: "Lines kept in history. Applies to new sessions.",
               control: SettingsDropdown<int>(
@@ -123,8 +133,8 @@ class AppearanceSection extends StatelessWidget {
                 onChanged: cubit.updateTerminalScrollback,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.textCursor,
               title: "Cursor style",
               subtitle: "How the terminal cursor is drawn.",
               control: SettingsDropdown<String>(
@@ -136,8 +146,8 @@ class AppearanceSection extends StatelessWidget {
                 width: 160,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.bell,
               title: "Visual bell",
               subtitle: "Flash the terminal when a program rings the bell.",
               keepInline: true,
@@ -146,8 +156,8 @@ class AppearanceSection extends StatelessWidget {
                 onChanged: cubit.updateBellVisual,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.volume2,
               title: "Sound bell",
               subtitle: "Play a native beep when a program rings the bell.",
               keepInline: true,
@@ -156,8 +166,8 @@ class AppearanceSection extends StatelessWidget {
                 onChanged: cubit.updateBellSound,
               ),
             ),
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.aLargeSmall,
               title: "Font size",
               subtitle: "The terminal text size.",
               control: SizedBox(
@@ -203,11 +213,12 @@ class AppearanceSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 36),
-        const SettingsLabel("Behavior"),
+        const SizedBox(height: 28),
         SettingsGroup(
+          label: "Behavior",
           children: [
             SettingsRow(
+              icon: LucideIcons.logOut,
               title: "Close session on back",
               subtitle:
                   "Leaving a terminal disconnects it instead of leaving the "
@@ -219,8 +230,8 @@ class AppearanceSection extends StatelessWidget {
               ),
             ),
             if (hasMouse) ...[
-              const SettingsDivider(),
               SettingsRow(
+                icon: LucideIcons.copy,
                 title: "Copy on select",
                 subtitle: "Copy selected text to the clipboard automatically.",
                 keepInline: true,
@@ -229,8 +240,8 @@ class AppearanceSection extends StatelessWidget {
                   onChanged: cubit.updateCopyOnSelect,
                 ),
               ),
-              const SettingsDivider(),
               SettingsRow(
+                icon: LucideIcons.clipboardPaste,
                 title: "Paste on right-click",
                 subtitle: "Right-click pastes instead of opening the menu.",
                 keepInline: true,
@@ -240,8 +251,8 @@ class AppearanceSection extends StatelessWidget {
                 ),
               ),
             ],
-            const SettingsDivider(),
             SettingsRow(
+              icon: LucideIcons.gauge,
               title: "Reduce motion",
               subtitle: "Cut in-app animations and transitions.",
               keepInline: true,
@@ -252,6 +263,7 @@ class AppearanceSection extends StatelessWidget {
             ),
           ],
         ),
+        SettingsResetRow(onReset: cubit.resetAppearance),
       ],
     );
   }

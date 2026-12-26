@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -32,8 +33,21 @@ class _SettingsDropdownState<T> extends State<SettingsDropdown<T>> {
   final _link = LayerLink();
   final _controller = OverlayPortalController();
 
-  void _toggle() =>
-      _controller.isShowing ? _controller.hide() : _controller.show();
+  static const _maxMenuHeight = 320.0;
+  bool _opensUp = false;
+
+  void _toggle() {
+    if (_controller.isShowing) {
+      _controller.hide();
+      return;
+    }
+    final box = context.findRenderObject()! as RenderBox;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final below = MediaQuery.sizeOf(context).height - top - box.size.height;
+    final needed = math.min(_maxMenuHeight, widget.options.length * 48.0 + 12);
+    setState(() => _opensUp = below < needed + 12 && top > below);
+    _controller.show();
+  }
 
   void _select(T value) {
     _controller.hide();
@@ -77,21 +91,21 @@ class _SettingsDropdownState<T> extends State<SettingsDropdown<T>> {
         ),
         CompositedTransformFollower(
           link: _link,
-          targetAnchor: Alignment.bottomLeft,
-          followerAnchor: Alignment.topLeft,
-          offset: const Offset(0, 6),
+          targetAnchor: _opensUp ? Alignment.topLeft : Alignment.bottomLeft,
+          followerAnchor: _opensUp ? Alignment.bottomLeft : Alignment.topLeft,
+          offset: Offset(0, _opensUp ? -6 : 6),
           child: Align(
-            alignment: Alignment.topLeft,
+            alignment: _opensUp ? Alignment.bottomLeft : Alignment.topLeft,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Container(
-                  width: widget.width,
-                  constraints: const BoxConstraints(maxHeight: 320),
+                  width: _link.leaderSize?.width ?? widget.width,
+                  constraints: const BoxConstraints(maxHeight: _maxMenuHeight),
                   decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: 0.78),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     border: Border.all(color: scheme.outlineVariant),
                     boxShadow: AppTheme.cardShadow(
                       Theme.of(context).brightness,
@@ -145,13 +159,14 @@ class _Pill extends StatelessWidget {
     final scheme = theme.colorScheme;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: Container(
         width: width,
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Row(
@@ -169,8 +184,8 @@ class _Pill extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Icon(
-              LucideIcons.chevronDown,
-              size: 18,
+              LucideIcons.chevronsUpDown,
+              size: 16,
               color: scheme.onSurfaceVariant,
             ),
           ],

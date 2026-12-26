@@ -1,135 +1,209 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:sshub/core/di/service_locator.dart';
+import 'package:sshub/core/widgets/app_card.dart';
+import 'package:sshub/core/update/update_cubit.dart';
+import 'package:sshub/core/update/update_restart.dart';
 import 'package:sshub/core/update/update_service.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
+import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';
+import 'package:sshub/features/settings/presentation/widgets/update_sweep.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class UpdateCheckTile extends StatefulWidget {
+class UpdateCheckTile extends StatelessWidget {
   const UpdateCheckTile({super.key});
 
-  @override
-  State<UpdateCheckTile> createState() => _UpdateCheckTileState();
-}
-
-class _UpdateCheckTileState extends State<UpdateCheckTile> {
-  final _service = sl<UpdateService>();
-  bool _checking = false;
-
-  Future<void> _check() async {
-    setState(() => _checking = true);
-    try {
-      final info = await _service.check();
-      if (!mounted) return;
-      if (info.updateAvailable) {
-        _showUpdateDialog(info);
-      } else {
-        showAppSnackBar(
-          context,
-          "You're on the latest version (v${info.currentVersion}).",
-        );
-      }
-    } on UpdateException catch (e) {
-      if (mounted) showAppSnackBar(context, e.message, success: false);
-    } catch (_) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          "Could not check for updates.",
-          success: false,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _checking = false);
+  Future<void> _download(BuildContext context, UpdateInfo info) async {
+    final cubit = context.read<UpdateCubit>();
+    if (cubit.canInstall && info.installer != null) {
+      await cubit.download();
+      return;
+    }
+    final opened = await launchUrl(
+      Uri.parse(info.url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && context.mounted) {
+      showAppSnackBar(context, "Could not open link", success: false);
     }
   }
 
-  void _showUpdateDialog(UpdateInfo info) {
-    final theme = Theme.of(context);
+  void _showNotes(BuildContext context, UpdateInfo info) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        // A short window would otherwise clip the notes and the buttons away.
         scrollable: true,
-        title: const Text("Update available"),
+        title: Text("What's new in ${info.latestVersion}"),
         content: SizedBox(
           width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Version ${info.latestVersion} is available. You have ${info.currentVersion}.",
-                style: theme.textTheme.bodyMedium,
-              ),
-              if (info.notes.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                Text(
-                  "What's new".toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _ReleaseNotesView(notes: info.notes),
-              ],
-            ],
-          ),
+          child: _ReleaseNotesView(notes: info.notes),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Later"),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              launchUrl(
-                Uri.parse(info.url),
-                mode: LaunchMode.externalApplication,
-              );
-            },
-            child: const Text("Download"),
+            child: const Text("Close"),
           ),
         ],
       ),
     );
   }
 
+  IconData _icon(UpdateState state) => switch (state) {
+    UpdateIdle() || UpdateChecking() => LucideIcons.refreshCw,
+    UpdateLatest() || UpdateReady() => LucideIcons.circleCheck,
+    UpdateFailed() => LucideIcons.circleAlert,
+    UpdateAvailable() || UpdateDownloading() => LucideIcons.download,
+  };
+
+  String _status(UpdateState state) => switch (state) {
+    UpdateIdle() => "Updates come from GitHub.",
+    UpdateChecking() => "Checking...",
+    UpdateLatest(:final version) => "You have the latest version: $version",
+    UpdateFailed(:final message) => message,
+    UpdateAvailable(:final info, :final error) =>
+      error ?? "New version available: ${info.latestVersion}",
+    UpdateDownloading(:final info, :final progress) =>
+      "Downloading: ${info.latestVersion} · ${(progress * 100).floor()}%",
+    UpdateReady(:final info, :final error) =>
+      error ?? "Downloaded: ${info.latestVersion}. Restart to install it.",
+  };
+
+  List<Widget> _actions(BuildContext context, UpdateState state) {
+    final cubit = context.read<UpdateCubit>();
+    final again = OutlinedButton(
+      onPressed: cubit.check,
+      child: const Text("Check again"),
+    );
+    Widget notes(UpdateInfo info) => TextButton(
+      onPressed: () => _showNotes(context, info),
+      child: const Text("What's new"),
+    );
+    return switch (state) {
+      UpdateChecking() => const [],
+      UpdateIdle() => [
+        OutlinedButton(
+          onPressed: cubit.check,
+          child: const Text("Check for updates"),
+        ),
+      ],
+      UpdateLatest() || UpdateFailed() => [again],
+      UpdateAvailable(:final info) => [
+        if (info.notes.isNotEmpty) notes(info),
+        again,
+        FilledButton(
+          onPressed: () => _download(context, info),
+          child: const Text("Download"),
+        ),
+      ],
+      UpdateDownloading() => [
+        TextButton(
+          onPressed: cubit.cancelDownload,
+          child: const Text("Cancel"),
+        ),
+      ],
+      UpdateReady(:final info) => [
+        if (info.notes.isNotEmpty) notes(info),
+        again,
+        FilledButton(
+          onPressed: () => restartToUpdate(context),
+          child: const Text("Restart and update"),
+        ),
+      ],
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: _checking ? null : _check,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Row(
-          children: [
-            Icon(
-              LucideIcons.hardDriveDownload,
-              size: 20,
-              color: scheme.primary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                "Check for updates",
+    final state = context.watch<UpdateCubit>().state;
+    final animate = !context.select<SettingsCubit, bool>(
+      (c) => c.state.settings.reduceMotion,
+    );
+    final ready = state is UpdateReady;
+    final failed = switch (state) {
+      UpdateFailed() => true,
+      UpdateAvailable(:final error) ||
+      UpdateReady(:final error) => error != null,
+      _ => false,
+    };
+    final actions = _actions(context, state);
+
+    final label = Row(
+      children: [
+        Icon(_icon(state), size: 20, color: scheme.onSurface),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Updates",
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
+              const SizedBox(height: 2),
+              Text(
+                _status(state),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: failed ? scheme.error : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: actions,
+    );
+
+    return SettingsTarget(
+      title: "Updates",
+      child: AppCard(
+        tint: ready ? scheme.primary : null,
+        child: Stack(
+          children: [
+            if (state is UpdateChecking)
+              Positioned.fill(child: UpdateSweep.checking(animate: animate)),
+            if (state is UpdateDownloading)
+              Positioned.fill(
+                child: UpdateSweep.downloading(
+                  progress: state.progress,
+                  animate: animate,
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 560 && actions.length > 1) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [label, const SizedBox(height: 12), buttons],
+                    );
+                  }
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(
+                      children: [
+                        Expanded(child: label),
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(width: 16),
+                          buttons,
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
-            if (_checking)
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              Icon(LucideIcons.chevronRight, color: scheme.onSurfaceVariant),
           ],
         ),
       ),

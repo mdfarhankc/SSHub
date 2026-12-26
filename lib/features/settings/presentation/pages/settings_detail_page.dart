@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 
 import 'package:sshub/features/settings/presentation/widgets/settings_section.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_target.dart';
+import 'package:sshub/features/settings/presentation/widgets/settings_theme.dart';
 
 // The drill-down page shown on a phone after tapping a settings category.
 class SettingsDetailPage extends StatelessWidget {
   final SettingsSection section;
-  const SettingsDetailPage({super.key, required this.section});
+  final SettingsJump? jump;
+  const SettingsDetailPage({super.key, required this.section, this.jump});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(section.title)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
-          children: [section.body(context)],
+        child: SettingsJumpScope(
+          jump: jump,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+            child: SettingsTheme(child: Builder(builder: section.body)),
+          ),
         ),
       ),
     );
