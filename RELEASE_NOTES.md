@@ -1,3 +1,33 @@
+## SSHub 4.12.0
+
+This release lets the Windows app update itself, adds sign-in codes, makes transfers faster and more reliable, and redesigns the main pages.
+
+New
+
+- The installed Windows app can download an update and restart into it. Other platforms still link to the download page
+- Servers that ask for a one-time code now show a sign-in box, with your saved password filled in for you
+- Settings has its own search, a side list of sections on wide windows, and links to report a bug or suggest something
+
+Improvements
+
+- The terminal, file browser and server info for a server share one connection, so you sign in once. Transfers use their own, which may ask for a second code
+- Downloads are faster, and the app stays responsive while they run
+- Settings, home, snippets and workflows have a cleaner layout, and every page lines up on wide windows
+- The Windows icon no longer has a box around it and looks sharper at small sizes
+
+Fixes
+
+- Stop now ends a transfer on a stalled connection, and the next one in the queue still runs
+- A transfer the server refuses, such as permission denied, fails straight away instead of retrying
+- Retrying an upload that replaces a file no longer mixes the old and new contents
+- Output that is not valid text, such as a binary file, no longer stops the terminal
+- Opening a tab when all ten are in use now says so instead of showing the wrong server
+
+Good to know
+
+- After connecting with this version, 4.11.0 and earlier will refuse that server until you use Forget Host Key
+- Very old servers that only support diffie-hellman-group1-sha1 or hmac-md5 can no longer connect
+
 ## SSHub 4.11.0
 
 This release adds a command palette and an app-wide zoom, and fixes a batch of issues on mobile.
