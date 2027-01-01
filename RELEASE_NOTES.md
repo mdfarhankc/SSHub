@@ -1,3 +1,23 @@
+## SSHub 4.13.0
+
+This release adds port forwarding, a split view, drag and drop uploads, and importing servers from your SSH config.
+
+New
+
+- Port forwarding: reach a server's database or web app from programs on your own device, such as pgAdmin or a browser. Open it from a server card's menu, save the ports you use and switch them on when you need them. They reconnect on their own and work while SSHub is open
+- Split view: see two tabs side by side on a wide window, such as a terminal next to its files. Use the button at the top right, a tab's menu, or Ctrl or Cmd, Shift and D, and drag the line between them to resize
+- Drag files and folders from your desktop into a file tab to upload them to the folder you have open
+- Import servers from your SSH config, including their keys. SSHub offers this on first launch, and it is in Settings under Data. On macOS and phones you choose the file yourself
+
+Fixes
+
+- A queued folder upload goes to the folder that was open when you added it, even if you move to another one before it starts
+
+Good to know
+
+- File tabs open in read-only mode, so unlock it before dropping files in
+- Servers that need a jump host can be imported, but SSHub cannot connect through one yet
+
 ## SSHub 4.12.0
 
 This release lets the Windows app update itself, adds sign-in codes, makes transfers faster and more reliable, and redesigns the main pages.

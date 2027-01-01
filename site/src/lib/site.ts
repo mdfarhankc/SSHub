@@ -9,10 +9,12 @@ import {
   Zap,
   Activity,
   ArrowDownUp,
+  Cable,
+  Columns2,
   type LucideIcon,
 } from "lucide-react";
 
-export const VERSION = "4.12.0";
+export const VERSION = "4.13.0";
 export const GITHUB_URL = "https://github.com/mdfarhankc/SSHub";
 export const RELEASES_URL = `${GITHUB_URL}/releases/latest`;
 
@@ -36,7 +38,7 @@ export const FEATURES: Feature[] = [
     icon: ArrowDownUp,
     label: "transfers",
     title: "Transfers that finish",
-    body: "Uploads and downloads of whole folders run through a queue you can watch and pause, and an interrupted transfer resumes from where it stopped and retries on its own.",
+    body: "Uploads and downloads of whole folders, including ones you drag in from your desktop, run through a queue you can watch and pause, and an interrupted transfer resumes from where it stopped and retries on its own.",
   },
   {
     icon: Activity,
@@ -49,6 +51,18 @@ export const FEATURES: Feature[] = [
     label: "sessions",
     title: "Tabbed sessions",
     body: "Keep up to ten servers open at once. Every tab holds its own scrollback, and switching is a keystroke.",
+  },
+  {
+    icon: Columns2,
+    label: "split",
+    title: "Split view",
+    body: "Put two tabs side by side on a wide window, such as a terminal next to its files, and drag the line between them to resize.",
+  },
+  {
+    icon: Cable,
+    label: "ports",
+    title: "Port forwarding",
+    body: "Open a server's database or web app from programs on your own machine. Save the ports you use and switch them on when you need them.",
   },
   {
     icon: TerminalSquare,
@@ -90,6 +104,7 @@ export const FEATURES: Feature[] = [
 
 export const EXTRAS = [
   "Read-only file browser by default",
+  "Import from your SSH config",
   "Live server status",
   "Auto-reconnect with backoff",
   "Server tags and filtering",
