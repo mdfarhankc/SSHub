@@ -7,6 +7,7 @@ import 'package:sshub/core/shortcuts/app_shortcuts.dart';
 import 'package:sshub/core/shortcuts/shortcut_actions.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/widgets/command_palette.dart';
+import 'package:sshub/features/forwarding/presentation/widgets/port_forwards_sheet.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:sshub/features/settings/presentation/pages/settings_page.dart';
 import 'package:sshub/features/sftp/presentation/cubit/sftp_cubit.dart';
@@ -21,8 +22,10 @@ import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
 import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_picker_sheet.dart';
+import 'package:sshub/features/ssh/presentation/widgets/split_view_actions.dart';
 import 'package:sshub/features/ssh/presentation/widgets/status_dot.dart';
 import 'package:sshub/features/ssh/presentation/widgets/terminal_session_view.dart';
+import 'package:sshub/features/ssh/presentation/widgets/workspace_panes.dart';
 import 'package:sshub/features/ssh/presentation/widgets/workspace_tab_bar.dart';
 import 'package:sshub/features/stats/presentation/widgets/server_stats_bar.dart';
 import 'package:sshub/features/stats/presentation/widgets/server_stats_sheet.dart';
@@ -68,6 +71,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ShortcutAction.newTab: () => ServerPickerSheet.openSession(context),
         ShortcutAction.closeTab: () =>
             sessions.closeSession(sessions.state.activeIndex),
+        ShortcutAction.splitView: () => toggleSplitView(context),
       }, overrides),
       for (var i = 0; i < sessionDigitKeys.length; i++)
         SingleActivator(sessionDigitKeys[i], alt: true): () =>
@@ -134,10 +138,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
         icon: LucideIcons.plus,
         onRun: () => ServerPickerSheet.openSession(context),
       ),
+      if (canSplitView(context))
+        PaletteCommand(
+          label: sessions.state.isSplit ? "Leave split view" : "Split view",
+          icon: LucideIcons.columns2,
+          onRun: () => toggleSplitView(context),
+        ),
       PaletteCommand(
         label: "Server info",
         icon: LucideIcons.activity,
         onRun: () => ServerStatsSheet.show(context, active.server),
+      ),
+      PaletteCommand(
+        label: "Port forwarding",
+        icon: LucideIcons.cable,
+        onRun: () => PortForwardsSheet.show(context, active.server),
       ),
       PaletteCommand(
         label: "Settings",
@@ -250,7 +265,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
         );
         final active = state.active;
         if (active == null) return const Scaffold(body: SizedBox.shrink());
-        final activeIsFiles = active.kind == WorkspaceKind.files;
+        final split = state.isSplit && canSplitView(context);
+        final showsPathBar = active is FileWorkspaceSession && !split;
         final subtitle = switch (active) {
           FileWorkspaceSession() => "Files",
           FileViewerWorkspaceSession(:final file) => file.name,
@@ -322,11 +338,22 @@ class _WorkspacePageState extends State<WorkspacePage> {
                             ServerStatsSheet.show(context, active.server),
                       ),
                     _actionsFor(context, active),
+                    if (canSplitView(context))
+                      IconButton(
+                        tooltip: split
+                            ? "Leave split view (${bindingFor(ShortcutAction.splitView, overrides).display})"
+                            : "Split view (${bindingFor(ShortcutAction.splitView, overrides).display})",
+                        visualDensity: VisualDensity.compact,
+                        isSelected: split,
+                        icon: const Icon(LucideIcons.columns2),
+                        onPressed: () => toggleSplitView(context),
+                      ),
+                    const SizedBox(width: 8),
                   ],
                   bottom: PreferredSize(
                     preferredSize: Size.fromHeight(
                       WorkspaceTabBar.height +
-                          (activeIsFiles ? SftpPathBar.height : 0),
+                          (showsPathBar ? SftpPathBar.height : 0),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -335,34 +362,36 @@ class _WorkspacePageState extends State<WorkspacePage> {
                           onNewTab: () =>
                               ServerPickerSheet.openSession(context),
                         ),
-                        if (active is FileWorkspaceSession)
+                        if (active is FileWorkspaceSession && !split)
                           _PathBarFor(cubit: active.cubit),
                       ],
                     ),
                   ),
                 ),
-                // IndexedStack keeps every session mounted, so switching tabs
-                // does not tear down a view or lose its scroll position.
                 body: SafeArea(
                   child: Column(
                     children: [
                       // The live strip only fits a wide screen; on a phone the
                       // app-bar info button opens the full sheet instead.
                       if (MediaQuery.sizeOf(context).width >= 600)
-                        ServerStatsBar(
-                          key: ValueKey('stats-${active.server.id}'),
-                          server: active.server,
-                        ),
+                        _StatsBars(state: state, split: split),
                       Expanded(
-                        // IndexedStack keeps every session mounted, so switching
-                        // tabs does not tear down a view or lose its scroll.
-                        child: IndexedStack(
-                          index: state.activeIndex,
-                          sizing: StackFit.expand,
-                          children: [
-                            for (final session in state.sessions)
+                        child: WorkspacePanes(
+                          state: state,
+                          split: split,
+                          viewFor: (session) =>
                               _viewFor(context, session, session == active),
-                          ],
+                          headerFor: (session) =>
+                              session is FileWorkspaceSession
+                              ? _PathBarFor(cubit: session.cubit)
+                              : null,
+                          onActivate: context
+                              .read<WorkspaceSessionsCubit>()
+                              .activate,
+                          onLeaveSplit: (session) =>
+                              context.read<WorkspaceSessionsCubit>().unsplit(
+                                session == active ? state.beside! : active,
+                              ),
                         ),
                       ),
                     ],
@@ -455,6 +484,29 @@ class _WorkspacePageState extends State<WorkspacePage> {
       // The viewer carries its own toolbar, so the app bar stays out of it.
       FileViewerWorkspaceSession() => const SizedBox.shrink(),
     };
+  }
+}
+
+class _StatsBars extends StatelessWidget {
+  final WorkspaceSessionsState state;
+  final bool split;
+  const _StatsBars({required this.state, required this.split});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = state.active!.server;
+    final servers = {
+      for (final session
+          in split ? [state.left!, state.right!] : [state.active!])
+        session.server.id: session.server,
+    };
+    return IndexedStack(
+      index: servers.keys.toList().indexOf(active.id),
+      children: [
+        for (final server in servers.values)
+          ServerStatsBar(key: ValueKey('stats-${server.id}'), server: server),
+      ],
+    );
   }
 }
 

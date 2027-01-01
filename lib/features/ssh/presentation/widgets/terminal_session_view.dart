@@ -25,6 +25,7 @@ import 'package:sshub/features/ssh/presentation/cubit/terminal_cubit.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
 import 'package:sshub/features/ssh/presentation/widgets/server_picker_sheet.dart';
+import 'package:sshub/features/ssh/presentation/widgets/split_view_actions.dart';
 import 'package:sshub/features/ssh/presentation/widgets/terminal_key_bar.dart';
 import 'package:sshub/features/ssh/presentation/widgets/terminal_search.dart';
 import 'package:sshub/features/workflows/domain/entities/workflow.dart';
@@ -508,6 +509,7 @@ class TerminalSessionViewState extends State<TerminalSessionView> {
     ShortcutAction.workflows,
     ShortcutAction.newTab,
     ShortcutAction.closeTab,
+    ShortcutAction.splitView,
     ShortcutAction.copySelection,
     ShortcutAction.pasteClipboard,
     ShortcutAction.selectAll,
@@ -538,6 +540,9 @@ class TerminalSessionViewState extends State<TerminalSessionView> {
         return KeyEventResult.handled;
       case ShortcutAction.closeTab:
         _closeThisTab();
+        return KeyEventResult.handled;
+      case ShortcutAction.splitView:
+        toggleSplitView(context);
         return KeyEventResult.handled;
       case ShortcutAction.copySelection:
         _copySelection();

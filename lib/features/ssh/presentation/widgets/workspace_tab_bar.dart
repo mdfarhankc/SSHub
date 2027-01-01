@@ -8,6 +8,7 @@ import 'package:sshub/core/widgets/app_menu.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_session.dart';
 import 'package:sshub/features/ssh/presentation/cubit/workspace_sessions_cubit.dart';
 import 'package:sshub/features/ssh/presentation/widgets/open_server_tab.dart';
+import 'package:sshub/features/ssh/presentation/widgets/split_view_actions.dart';
 
 class WorkspaceTabBar extends StatelessWidget {
   final VoidCallback onNewTab;
@@ -42,6 +43,9 @@ class WorkspaceTabBar extends StatelessWidget {
                     session: state.sessions[index],
                     index: index,
                     selected: index == state.activeIndex,
+                    beside:
+                        state.sessions[index] == state.beside &&
+                        canSplitView(context),
                     onTap: () => sessions.setActive(index),
                     onClose: () =>
                         _closeTab(context, sessions, state.sessions[index]),
@@ -60,46 +64,6 @@ class WorkspaceTabBar extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _Tab extends StatelessWidget {
-  final WorkspaceSession session;
-  final int index;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback onClose;
-
-  const _Tab({
-    required this.session,
-    required this.index,
-    required this.selected,
-    required this.onTap,
-    required this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final (IconData, String) kind = switch (session) {
-      TerminalWorkspaceSession() => (
-        LucideIcons.terminal,
-        session.server.label,
-      ),
-      FileWorkspaceSession() => (LucideIcons.folder, session.server.label),
-      FileViewerWorkspaceSession(:final file) => (
-        LucideIcons.fileText,
-        file.name,
-      ),
-    };
-    return _TabChrome(
-      session: session,
-      index: index,
-      selected: selected,
-      typeIcon: kind.$1,
-      label: kind.$2,
-      onTap: onTap,
-      onClose: onClose,
     );
   }
 }
@@ -160,21 +124,19 @@ Future<bool> _confirmDiscard(BuildContext context) async {
   return discard ?? false;
 }
 
-class _TabChrome extends StatelessWidget {
+class _Tab extends StatelessWidget {
   final WorkspaceSession session;
   final int index;
   final bool selected;
-  final IconData typeIcon;
-  final String label;
+  final bool beside;
   final VoidCallback onTap;
   final VoidCallback onClose;
 
-  const _TabChrome({
+  const _Tab({
     required this.session,
     required this.index,
     required this.selected,
-    required this.typeIcon,
-    required this.label,
+    required this.beside,
     required this.onTap,
     required this.onClose,
   });
@@ -183,6 +145,7 @@ class _TabChrome extends StatelessWidget {
   Future<void> _showMenu(BuildContext context, Offset globalPos) {
     final sessions = context.read<WorkspaceSessionsCubit>();
     final onlyTab = sessions.state.sessions.length <= 1;
+    final isOnScreen = sessions.state.isSplit && (selected || beside);
     return showAppMenu(
       context: context,
       globalPosition: globalPos,
@@ -192,6 +155,14 @@ class _TabChrome extends StatelessWidget {
           label: "Duplicate",
           onPressed: () => _duplicate(context, session),
         ),
+        if (canSplitView(context))
+          ContextMenuAction(
+            icon: LucideIcons.columns2,
+            label: isOnScreen ? "Leave split view" : "Open in split view",
+            onPressed: () => isOnScreen
+                ? toggleSplitView(context)
+                : openInSplitView(context, session),
+          ),
         ContextMenuAction(
           icon: LucideIcons.x,
           label: "Close",
@@ -238,7 +209,11 @@ class _TabChrome extends StatelessWidget {
         onSecondaryTapDown: (d) => _showMenu(context, d.globalPosition),
         onLongPressStart: (d) => _showMenu(context, d.globalPosition),
         child: Material(
-          color: selected ? scheme.surfaceContainerHighest : Colors.transparent,
+          color: selected
+              ? scheme.surfaceContainerHighest
+              : beside
+              ? scheme.surfaceContainerHigh
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: InkWell(
             onTap: onTap,
@@ -251,18 +226,20 @@ class _TabChrome extends StatelessWidget {
                 border: Border.all(
                   color: selected
                       ? accent.withValues(alpha: 0.5)
+                      : beside
+                      ? scheme.outlineVariant
                       : Colors.transparent,
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(typeIcon, size: 13, color: scheme.onSurfaceVariant),
+                  Icon(session.icon, size: 13, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 120),
                     child: Text(
-                      label,
+                      session.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(

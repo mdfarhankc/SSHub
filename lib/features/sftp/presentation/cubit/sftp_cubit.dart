@@ -240,34 +240,83 @@ class SftpCubit extends Cubit<SftpState> {
 
   Future<void> delete(RemoteFile file) => _mutate(() => _session!.delete(file));
 
-  // [confirmOverwrite] is asked before replacing a file that already exists.
   Future<void> upload({
-    Future<bool> Function(String name)? confirmOverwrite,
+    required Future<bool> Function(List<String> names) confirmOverwrite,
   }) async {
-    if (_denied()) return;
-    final session = _session;
-    if (session == null) return;
-    final picked = await FilePicker.pickFile(
-      dialogTitle: "Upload to ${state.path}",
+    if (_denied() || _session == null) return;
+    final folder = state.path;
+    final picked = await FilePicker.pickFile(dialogTitle: "Upload to $folder");
+    final path = picked?.path;
+    if (path == null) return;
+    await uploadPaths(
+      [path],
+      folder: folder,
+      confirmOverwrite: confirmOverwrite,
     );
-    final localPath = picked?.path;
-    if (picked == null || localPath == null || isClosed) return;
+  }
 
-    final remotePath = RemotePath.join(state.path, picked.name);
+  Future<void> uploadFolder({
+    required Future<bool> Function(List<String> names) confirmOverwrite,
+  }) async {
+    if (_denied() || _session == null) return;
+    final folder = state.path;
+    final path = await FilePicker.getDirectoryPath(
+      dialogTitle: "Upload folder to $folder",
+    );
+    if (path == null) return;
+    await uploadPaths(
+      [path],
+      folder: folder,
+      confirmOverwrite: confirmOverwrite,
+    );
+  }
+
+  Future<void> uploadPaths(
+    List<String> paths, {
+    String? folder,
+    required Future<bool> Function(List<String> names) confirmOverwrite,
+  }) async {
+    if (isClosed || paths.isEmpty || _denied()) return;
+    final target = folder ?? state.path;
     try {
-      if (await session.exists(remotePath)) {
-        final replace = await confirmOverwrite?.call(picked.name) ?? false;
-        if (!replace || isClosed) return;
+      final session = await _liveSession();
+      if (session == null) return;
+      final names = [for (final path in paths) _localName(path)];
+      final exists = await Future.wait([
+        for (final name in names) session.exists(RemotePath.join(target, name)),
+      ]);
+      final taken = [
+        for (final (index, name) in names.indexed)
+          if (exists[index]) name,
+      ];
+      if (isClosed) return;
+      if (taken.isNotEmpty && !await confirmOverwrite(taken)) return;
+      for (final path in paths) {
+        if (isClosed) return;
+        if (await FileSystemEntity.isDirectory(path)) {
+          _enqueueFolder(path, target);
+        } else {
+          _enqueueFile(path, target, await File(path).length());
+        }
       }
     } on SshConnectionException catch (e) {
       if (!isClosed) emit(state.copyWith(errorMessage: e.message));
-      return;
+    } on FileSystemException catch (e, st) {
+      appLog("Could not read a file to upload", e, st);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            errorMessage: "Could not read ${_localName(e.path ?? 'the file')}.",
+          ),
+        );
+      }
     }
+  }
 
-    final size = await picked.length();
-    if (isClosed) return;
+  void _enqueueFile(String localPath, String folder, int size) {
+    final name = _localName(localPath);
+    final remotePath = RemotePath.join(folder, name);
     final id = _nextJobId++;
-    final name = picked.name;
     // First try truncates and starts fresh; a resume continues from whatever
     // already landed on the server.
     var started = false;
@@ -311,30 +360,9 @@ class SftpCubit extends Cubit<SftpState> {
     );
   }
 
-  // Uploads a whole local folder into the current directory.
-  Future<void> uploadFolder({
-    Future<bool> Function(String name)? confirmOverwrite,
-  }) async {
-    if (_denied()) return;
-    final session = _session;
-    if (session == null) return;
-    final localPath = await FilePicker.getDirectoryPath(
-      dialogTitle: "Upload folder to ${state.path}",
-    );
-    if (localPath == null || isClosed) return;
-
+  void _enqueueFolder(String localPath, String folder) {
     final name = _localName(localPath);
-    final remotePath = RemotePath.join(state.path, name);
-    try {
-      if (await session.exists(remotePath)) {
-        final replace = await confirmOverwrite?.call(name) ?? false;
-        if (!replace || isClosed) return;
-      }
-    } on SshConnectionException catch (e) {
-      if (!isClosed) emit(state.copyWith(errorMessage: e.message));
-      return;
-    }
-
+    final remotePath = RemotePath.join(folder, name);
     // Size is unknown up front, so the bar shows an indeterminate transfer.
     _enqueue(
       QueuedTransfer(id: _nextJobId++, name: name, isUpload: true),
@@ -345,7 +373,7 @@ class SftpCubit extends Cubit<SftpState> {
         action: () async {
           await _transfers!.uploadDirectory(
             localPath,
-            state.path,
+            folder,
             onProgress: (bytes) => _tick(bytes, 0),
           );
           return "Uploaded to $remotePath";

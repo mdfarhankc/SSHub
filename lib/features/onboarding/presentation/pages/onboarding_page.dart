@@ -2,9 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:sshub/features/ssh/data/datasources/ssh_config_reader.dart';
 import 'package:sshub/features/ssh/presentation/pages/home_page.dart';
+import 'package:sshub/features/ssh/presentation/widgets/ssh_config_import_sheet.dart';
 
 class _Slide {
   final IconData icon;
@@ -63,8 +66,38 @@ class OnboardingPage extends StatefulWidget {
 class _OnboardingPageState extends State<OnboardingPage> {
   final _controller = PageController();
   int _page = 0;
+  int _found = 0;
 
-  bool get _isLast => _page == _slides.length - 1;
+  List<_Slide> get _shown => [
+    ..._slides,
+    if (_found > 0)
+      _Slide(
+        icon: LucideIcons.fileDown,
+        title: "Bring your servers",
+        body:
+            "SSHub found $_found ${_found == 1 ? 'server' : 'servers'} in your "
+            "SSH config. Choose which to add now, or do it later in "
+            "Settings > Data.",
+      ),
+  ];
+
+  bool get _isLast => _page == _shown.length - 1;
+  bool get _canImport => _isLast && _found > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _findServers();
+  }
+
+  Future<void> _findServers() async {
+    final hosts = await sl<SshConfigReader>().readDefault();
+    if (mounted && hosts.isNotEmpty) setState(() => _found = hosts.length);
+  }
+
+  Future<void> _import() async {
+    if (await importSshConfig(context) && mounted) await _finish();
+  }
 
   @override
   void dispose() {
@@ -116,16 +149,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 Expanded(
                   child: PageView.builder(
                     controller: _controller,
-                    itemCount: _slides.length,
+                    itemCount: _shown.length,
                     onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (_, i) => _SlideView(slide: _slides[i]),
+                    itemBuilder: (_, i) => _SlideView(slide: _shown[i]),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (var i = 0; i < _slides.length; i++)
+                    for (var i = 0; i < _shown.length; i++)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -144,15 +177,28 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   padding: const EdgeInsets.all(24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _next,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton(
+                          onPressed: _canImport ? _import : _next,
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                          ),
+                          child: Text(
+                            _canImport
+                                ? "Choose servers"
+                                : (_isLast ? "Get Started" : "Next"),
+                          ),
                         ),
-                        child: Text(_isLast ? "Get Started" : "Next"),
-                      ),
+                        if (_canImport) ...[
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _finish,
+                            child: const Text("Not now"),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),

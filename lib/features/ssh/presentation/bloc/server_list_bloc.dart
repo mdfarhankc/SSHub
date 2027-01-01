@@ -19,6 +19,7 @@ class ServerListBloc extends Bloc<ServerListEvent, ServerListState> {
   }) : super(const ServerListState()) {
     on<ServerListLoaded>(_onLoaded);
     on<ServerAdded>(_onAdded);
+    on<ServersImported>(_onImported);
     on<ServerUpdated>(_onUpdated);
     on<ServerConnected>(_onConnected);
     on<ServerDeleted>(_onDeleted);
@@ -67,6 +68,18 @@ class ServerListBloc extends Bloc<ServerListEvent, ServerListState> {
       emit(state.copyWith(servers: [...state.servers, event.server]));
     } catch (e) {
       emit(state.copyWith(errorMessage: "Could not add server"));
+    }
+  }
+
+  Future<void> _onImported(
+    ServersImported event,
+    Emitter<ServerListState> emit,
+  ) async {
+    try {
+      await _repository.addServers(event.servers);
+      emit(state.copyWith(servers: [...state.servers, ...event.servers]));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: "Could not add the servers"));
     }
   }
 

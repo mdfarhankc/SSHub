@@ -1,6 +1,8 @@
 import 'package:get_it/get_it.dart';
 import 'package:sshub/core/auth/local_auth_service.dart';
 import 'package:sshub/core/update/update_service.dart';
+import 'package:sshub/features/forwarding/data/repositories/port_forward_repository_impl.dart';
+import 'package:sshub/features/forwarding/domain/repositories/port_forward_repository.dart';
 import 'package:sshub/features/settings/data/datasources/settings_datasource.dart';
 import 'package:sshub/features/settings/data/datasources/settings_local_datasource.dart';
 import 'package:sshub/features/settings/data/repositories/backup_repository_impl.dart';
@@ -20,6 +22,7 @@ import 'package:sshub/features/ssh/data/datasources/reachability_checker.dart';
 import 'package:sshub/features/ssh/data/datasources/server_datasource.dart';
 import 'package:sshub/features/ssh/data/datasources/server_local_datasource.dart';
 import 'package:sshub/features/ssh/data/datasources/ssh_client_factory.dart';
+import 'package:sshub/features/ssh/data/datasources/ssh_config_reader.dart';
 import 'package:sshub/features/ssh/data/datasources/ssh_connection_pool.dart';
 import 'package:sshub/features/ssh/data/repositories/ssh_connection_repository_impl.dart';
 import 'package:sshub/features/ssh/data/repositories/ssh_repository_impl.dart';
@@ -53,6 +56,7 @@ void setupLocator() {
   sl.registerLazySingleton<ReachabilityChecker>(
     () => const ReachabilityChecker(),
   );
+  sl.registerLazySingleton<SshConfigReader>(() => SshConfigReader());
   sl.registerLazySingleton<LoginPrompter>(() => DialogLoginPrompter());
   sl.registerLazySingleton<SshClientFactory>(
     () => SshClientFactory(sl(), sl()),
@@ -77,6 +81,9 @@ void setupLocator() {
     () => BackupRepositoryImpl(sl(), sl(), sl(), sl()),
   );
   sl.registerLazySingleton<SftpRepository>(() => SftpRepositoryImpl(sl()));
+  sl.registerLazySingleton<PortForwardRepository>(
+    () => PortForwardRepositoryImpl(sl()),
+  );
 
   // Services
   sl.registerLazySingleton<LocalAuthService>(() => LocalAuthService());

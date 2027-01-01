@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sshub/features/sftp/presentation/cubit/sftp_cubit.dart';
 import 'package:sshub/features/sftp/presentation/widgets/name_prompt_dialog.dart';
+import 'package:sshub/features/sftp/presentation/widgets/overwrite_confirm_dialog.dart';
 
 // The file browser's app-bar actions, shared by every host of a file session.
 // The cubit is passed explicitly so this works from the workspace app bar,
@@ -16,10 +17,10 @@ List<Widget> buildSftpActions(
   final busy = state.transfer != null;
 
   void uploadFile() => cubit.upload(
-    confirmOverwrite: (name) => _confirmOverwrite(context, name),
+    confirmOverwrite: (names) => confirmOverwrite(context, names),
   );
   void uploadFolder() => cubit.uploadFolder(
-    confirmOverwrite: (name) => _confirmOverwrite(context, name),
+    confirmOverwrite: (names) => confirmOverwrite(context, names),
   );
 
   final search = IconButton(
@@ -144,11 +145,7 @@ PopupMenuItem<VoidCallback> _menuItem(
   value: onSelected,
   enabled: enabled,
   child: Row(
-    children: [
-      Icon(icon, size: 18),
-      const SizedBox(width: 12),
-      Text(label),
-    ],
+    children: [Icon(icon, size: 18), const SizedBox(width: 12), Text(label)],
   ),
 );
 
@@ -182,33 +179,6 @@ Future<void> _toggleReadOnly(
     ),
   );
   if (confirmed ?? false) cubit.toggleReadOnly();
-}
-
-Future<bool> _confirmOverwrite(BuildContext context, String name) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text("Replace file?"),
-      content: Text(
-        '"$name" already exists here. Uploading replaces it, and the copy on '
-        'the server cannot be recovered.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text("Cancel"),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(dialogContext).colorScheme.error,
-          ),
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text("Replace"),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
 }
 
 Future<void> _createFolder(BuildContext context, SftpCubit cubit) async {

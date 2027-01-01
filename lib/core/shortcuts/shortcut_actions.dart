@@ -15,6 +15,7 @@ enum ShortcutAction {
   toggleTheme,
   newTab,
   closeTab,
+  splitView,
   find,
   snippets,
   workflows,
@@ -180,6 +181,13 @@ const kShortcutDefs = <ShortcutDef>[
     category: "Tabs",
     group: ShortcutGroup.workspace,
     defaultBinding: KeyBinding(LogicalKeyboardKey.keyW, shift: true),
+  ),
+  ShortcutDef(
+    action: ShortcutAction.splitView,
+    label: "Split view",
+    category: "Tabs",
+    group: ShortcutGroup.workspace,
+    defaultBinding: KeyBinding(LogicalKeyboardKey.keyD, shift: true),
   ),
   ShortcutDef(
     action: ShortcutAction.find,

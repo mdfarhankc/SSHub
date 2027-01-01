@@ -1,3 +1,4 @@
+import 'package:sshub/features/ssh/domain/entities/port_forward.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
 
 class SshServerModel extends SshServer {
@@ -15,6 +16,7 @@ class SshServerModel extends SshServer {
     super.colorValue,
     super.lastConnectedAt,
     super.tags,
+    super.forwards,
   });
 
   factory SshServerModel.fromJson(Map<String, dynamic> json) => SshServerModel(
@@ -35,6 +37,10 @@ class SshServerModel extends SshServer {
         : null,
     // Absent on servers saved before tags existed, so default to none.
     tags: (json['tags'] as List?)?.map((e) => e as String).toList() ?? const [],
+    forwards: [
+      for (final e in json['forwards'] as List? ?? const [])
+        PortForward.fromJson(e as Map<String, dynamic>),
+    ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -51,6 +57,7 @@ class SshServerModel extends SshServer {
     'colorValue': colorValue,
     'lastConnectedAt': lastConnectedAt?.millisecondsSinceEpoch,
     'tags': tags,
+    'forwards': [for (final f in forwards) f.toJson()],
   };
 
   factory SshServerModel.fromEntity(SshServer e) => SshServerModel(
@@ -67,5 +74,6 @@ class SshServerModel extends SshServer {
     colorValue: e.colorValue,
     lastConnectedAt: e.lastConnectedAt,
     tags: e.tags,
+    forwards: e.forwards,
   );
 }

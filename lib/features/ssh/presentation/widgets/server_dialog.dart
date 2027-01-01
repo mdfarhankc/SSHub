@@ -116,6 +116,7 @@ class _ServerDialogState extends State<ServerDialog> {
       colorValue: _color,
       lastConnectedAt: widget.server?.lastConnectedAt,
       tags: _tags,
+      forwards: widget.server?.forwards ?? const [],
     );
     Navigator.pop(context, server);
   }

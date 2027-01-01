@@ -45,6 +45,20 @@ class HelpPage extends StatelessWidget {
             "bar, and right-click a tab to duplicate it or close others.",
       ),
       (
+        LucideIcons.columns2,
+        "Split view",
+        "On a wide window, ${bindingFor(ShortcutAction.splitView, overrides).display} "
+            "shows two tabs side by side. Click a side to work in it, pick any "
+            "tab to show it there, and drag the line between them to resize.",
+      ),
+      (
+        LucideIcons.cable,
+        "Port forwarding",
+        "Open Port Forwarding from a card's menu to use a server's database or "
+            "web app from programs on this device. Add a port, switch it on, "
+            "then connect to the localhost address it shows.",
+      ),
+      (
         LucideIcons.zap,
         "Snippets",
         "Save reusable text. A Secret stays hidden and reveal-gated; a Command "

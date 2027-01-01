@@ -9,6 +9,7 @@ import 'package:sshub/features/sftp/presentation/widgets/sftp_listing.dart';
 import 'package:sshub/features/sftp/presentation/widgets/sftp_search_field.dart';
 import 'package:sshub/features/sftp/presentation/widgets/sftp_selection_bar.dart';
 import 'package:sshub/features/sftp/presentation/widgets/transfer_bar.dart';
+import 'package:sshub/features/sftp/presentation/widgets/upload_drop_zone.dart';
 
 // One file browser tab's body. The session lives in the workspace cubit; this
 // only renders it. The path bar and toolbar actions live in the workspace app
@@ -97,12 +98,16 @@ class SftpSessionView extends StatelessWidget {
                 Expanded(
                   // The listing on screen belongs to the previous folder until
                   // the new one lands, so it fades rather than looking current.
-                  child: AnimatedOpacity(
-                    opacity: state.busy ? 0.5 : 1,
-                    duration: const Duration(milliseconds: 150),
-                    child: IgnorePointer(
-                      ignoring: state.busy,
-                      child: SftpListing(state: state, cubit: cubit),
+                  child: UploadDropZone(
+                    cubit: cubit,
+                    state: state,
+                    child: AnimatedOpacity(
+                      opacity: state.busy ? 0.5 : 1,
+                      duration: const Duration(milliseconds: 150),
+                      child: IgnorePointer(
+                        ignoring: state.busy,
+                        child: SftpListing(state: state, cubit: cubit),
+                      ),
                     ),
                   ),
                 ),

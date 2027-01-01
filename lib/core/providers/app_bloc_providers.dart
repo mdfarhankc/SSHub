@@ -4,6 +4,8 @@ import 'package:sshub/core/auth/local_auth_service.dart';
 import 'package:sshub/core/di/service_locator.dart';
 import 'package:sshub/core/update/update_cubit.dart';
 import 'package:sshub/core/update/update_service.dart';
+import 'package:sshub/features/forwarding/domain/repositories/port_forward_repository.dart';
+import 'package:sshub/features/forwarding/presentation/cubit/port_forward_cubit.dart';
 import 'package:sshub/features/settings/domain/entities/app_settings.dart';
 import 'package:sshub/features/settings/domain/repositories/backup_repository.dart';
 import 'package:sshub/features/settings/domain/repositories/settings_repository.dart';
@@ -65,6 +67,12 @@ class AppBlocProviders extends StatelessWidget {
             sl<ConnectToServer>(),
             sl<OpenSftpSession>(),
             context.read<SettingsCubit>(),
+          ),
+        ),
+        BlocProvider(
+          create: (context) => PortForwardCubit(
+            sl<PortForwardRepository>(),
+            context.read<ServerListBloc>(),
           ),
         ),
         BlocProvider(create: (_) => HiddenServersCubit(sl<LocalAuthService>())),

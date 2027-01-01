@@ -162,10 +162,11 @@ List<SettingsSection> buildSettingsSections({
     SettingsSection(
       icon: LucideIcons.database,
       title: "Data",
-      subtitle: "Backup, restore and clear your data",
+      subtitle: "Backup, restore, import and clear your data",
       items: const [
         SettingsItem("Export backup", keywords: "save transfer"),
         SettingsItem("Import backup", keywords: "restore load"),
+        SettingsItem("Import SSH config", keywords: "openssh servers hosts"),
         SettingsItem("Delete all data", keywords: "clear wipe reset erase"),
       ],
       body: (_) => const DataSection(),

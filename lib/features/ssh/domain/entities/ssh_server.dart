@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'package:sshub/features/ssh/domain/entities/port_forward.dart';
+
 enum AuthType { password, key }
 
 class SshServer extends Equatable {
@@ -16,6 +18,7 @@ class SshServer extends Equatable {
   final int? colorValue;
   final DateTime? lastConnectedAt;
   final List<String> tags;
+  final List<PortForward> forwards;
 
   const SshServer({
     required this.id,
@@ -31,6 +34,7 @@ class SshServer extends Equatable {
     this.colorValue,
     this.lastConnectedAt,
     this.tags = const [],
+    this.forwards = const [],
   });
 
   SshServer copyWith({
@@ -46,6 +50,7 @@ class SshServer extends Equatable {
     int? colorValue,
     DateTime? lastConnectedAt,
     List<String>? tags,
+    List<PortForward>? forwards,
   }) => SshServer(
     id: id,
     label: label ?? this.label,
@@ -60,6 +65,7 @@ class SshServer extends Equatable {
     colorValue: colorValue ?? this.colorValue,
     lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
     tags: tags ?? this.tags,
+    forwards: forwards ?? this.forwards,
   );
 
   @override
@@ -77,5 +83,6 @@ class SshServer extends Equatable {
     colorValue,
     lastConnectedAt,
     tags,
+    forwards,
   ];
 }

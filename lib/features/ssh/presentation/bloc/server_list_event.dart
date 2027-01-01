@@ -11,6 +11,11 @@ final class ServerAdded extends ServerListEvent {
   ServerAdded(this.server);
 }
 
+final class ServersImported extends ServerListEvent {
+  final List<SshServer> servers;
+  ServersImported(this.servers);
+}
+
 final class ServerUpdated extends ServerListEvent {
   final SshServer server;
   ServerUpdated(this.server);

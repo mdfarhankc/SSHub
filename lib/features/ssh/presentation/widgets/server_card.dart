@@ -7,6 +7,8 @@ import 'package:sshub/core/theme/app_colors.dart';
 import 'package:sshub/core/theme/app_theme.dart';
 import 'package:sshub/core/widgets/app_snack_bar.dart';
 import 'package:sshub/core/widgets/context_menu_area.dart';
+import 'package:sshub/features/forwarding/presentation/cubit/port_forward_cubit.dart';
+import 'package:sshub/features/forwarding/presentation/widgets/port_forwards_sheet.dart';
 import 'package:sshub/features/snippets/presentation/bloc/snippet_list_bloc.dart';
 import 'package:sshub/features/ssh/data/datasources/known_hosts_datasource.dart';
 import 'package:sshub/features/ssh/domain/entities/ssh_server.dart';
@@ -166,6 +168,11 @@ class _ServerCardState extends State<ServerCard> {
           onPressed: () => ServerStatsSheet.show(context, server),
         ),
         ContextMenuAction(
+          icon: LucideIcons.cable,
+          label: "Port Forwarding",
+          onPressed: () => PortForwardsSheet.show(context, server),
+        ),
+        ContextMenuAction(
           icon: LucideIcons.pencil,
           label: "Edit Settings",
           onPressed: _edit,
@@ -282,6 +289,7 @@ class _ServerCardState extends State<ServerCard> {
                             Flexible(child: _StatusPill(widget.reachability))
                           else
                             const SizedBox.shrink(),
+                          _ActiveForwards(server: server),
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
@@ -360,6 +368,34 @@ class _TagChips extends StatelessWidget {
         ],
         if (extra > 0) ...[const SizedBox(width: 6), pill("+$extra")],
       ],
+    );
+  }
+}
+
+class _ActiveForwards extends StatelessWidget {
+  final SshServer server;
+  const _ActiveForwards({required this.server});
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select(
+      (PortForwardCubit c) => c.state.activeCount(server.id),
+    );
+    if (count == 0) return const SizedBox.shrink();
+    return Tooltip(
+      message: count == 1 ? "1 port forwarded" : "$count ports forwarded",
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+        onTap: () => PortForwardsSheet.show(context, server),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Icon(
+            LucideIcons.cable,
+            size: 16,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ),
     );
   }
 }

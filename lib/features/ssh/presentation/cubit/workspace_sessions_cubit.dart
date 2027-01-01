@@ -99,13 +99,54 @@ class WorkspaceSessionsCubit extends Cubit<WorkspaceSessionsState> {
     WorkspaceSessionsState(
       sessions: [...state.sessions, session],
       activeIndex: state.sessions.length,
+      beside: state.beside,
+      besideOnLeft: state.besideOnLeft,
     ),
   );
 
   void setActive(int index) {
     if (index < 0 || index >= state.sessions.length) return;
-    emit(state.copyWith(activeIndex: index));
+    final swaps = state.sessions[index] == state.beside;
+    emit(
+      WorkspaceSessionsState(
+        sessions: state.sessions,
+        activeIndex: index,
+        beside: swaps ? state.active : state.beside,
+        besideOnLeft: swaps ? !state.besideOnLeft : state.besideOnLeft,
+      ),
+    );
   }
+
+  void activate(WorkspaceSession session) =>
+      setActive(state.sessions.indexOf(session));
+
+  void split(
+    WorkspaceSession left,
+    WorkspaceSession right, {
+    required WorkspaceSession focus,
+  }) {
+    final sessions = state.sessions;
+    if (left == right ||
+        !sessions.contains(left) ||
+        !sessions.contains(right)) {
+      return;
+    }
+    emit(
+      WorkspaceSessionsState(
+        sessions: sessions,
+        activeIndex: sessions.indexOf(focus),
+        beside: focus == left ? right : left,
+        besideOnLeft: focus == right,
+      ),
+    );
+  }
+
+  void unsplit(WorkspaceSession keep) => emit(
+    WorkspaceSessionsState(
+      sessions: state.sessions,
+      activeIndex: state.sessions.indexOf(keep),
+    ),
+  );
 
   void closeSession(int index) {
     if (index < 0 || index >= state.sessions.length) return;
@@ -130,12 +171,19 @@ class WorkspaceSessionsCubit extends Cubit<WorkspaceSessionsState> {
       emit(const WorkspaceSessionsState());
       return;
     }
-    // Keep the active tab if it survived; otherwise land near the closed one.
-    final activeSession = state.active;
-    final active = activeSession != null && remaining.contains(activeSession)
-        ? remaining.indexOf(activeSession)
-        : (index < remaining.length ? index : remaining.length - 1);
-    emit(WorkspaceSessionsState(sessions: remaining, activeIndex: active));
+    final beside = remaining.contains(state.beside) ? state.beside : null;
+    final activeSurvived = remaining.contains(state.active);
+    final shown = activeSurvived ? state.active : beside;
+    emit(
+      WorkspaceSessionsState(
+        sessions: remaining,
+        activeIndex: shown != null
+            ? remaining.indexOf(shown)
+            : (index < remaining.length ? index : remaining.length - 1),
+        beside: activeSurvived ? beside : null,
+        besideOnLeft: activeSurvived && beside != null && state.besideOnLeft,
+      ),
+    );
   }
 
   // Closes every session except the one at [keepIndex], which becomes active.

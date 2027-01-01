@@ -21,11 +21,14 @@ class SshRepositoryImpl implements SshRepository {
   Future<List<SshServer>> getServers() => _localDatasource.load();
 
   @override
-  Future<void> addServer(SshServer server) => _serialized(() async {
+  Future<void> addServer(SshServer server) => addServers([server]);
+
+  @override
+  Future<void> addServers(List<SshServer> added) => _serialized(() async {
     final servers = await _localDatasource.load();
     await _localDatasource.save([
       ...servers,
-      SshServerModel.fromEntity(server),
+      for (final server in added) SshServerModel.fromEntity(server),
     ]);
   });
 

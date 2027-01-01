@@ -5,13 +5,16 @@ SSHub is a fast, minimal SSH client for the desktop, built with Flutter. Save yo
 ## Features
 
 - Manage your SSH servers as a grid of cards, with add / edit / delete and color tags
+- Import servers from your OpenSSH config, including their keys, on first launch or from Settings
 - Tag servers with your own labels and filter the home screen by tag
 - Live server status: each card shows whether the host is online, offline, or being checked
 - Password or SSH key authentication (OpenSSH, RSA, or EC keys, with an optional key passphrase), plus servers that ask for a one-time code at sign-in
 - Host key verification: SSHub remembers each server's fingerprint per key type and refuses to connect if it changes, with a deliberate "forget host key" action for servers you rebuilt
 - Full in-app terminal powered by `dartssh2` + `xterm`, with copy / paste, select all, and find-in-scrollback
 - Tabbed sessions: up to ten servers open at once, each keeping its own scrollback, with keyboard switching. Tabs on the same server share one sign-in; transfers use their own connection
-- SFTP file browser: browse in a list or a grid, upload and download files or whole folders, rename, delete, create folders, search the current folder, edit permissions and ownership, and multi-select for batch download and delete
+- Split view: two tabs side by side on a wide window, such as a terminal next to its files, with a divider you can drag
+- SFTP file browser: browse in a list or a grid, upload and download files or whole folders, drop files in from your desktop to upload them, rename, delete, create folders, search the current folder, edit permissions and ownership, and multi-select for batch download and delete
+- Port forwarding: save ports per server and switch them on to reach its database or web app from programs on your own machine, with automatic reconnect
 - Transfer queue: queue up many uploads and downloads to run in turn, pause or resume a single-file transfer from where it stopped, and recover from a dropped connection on its own
 - Jump to any folder by typing its path in the file browser, with folder-name autocomplete
 - Read-only mode, on by default, so the file browser cannot change anything on the server until you unlock it

@@ -1,3 +1,6 @@
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import 'package:sshub/features/sftp/domain/entities/remote_file.dart';
 import 'package:sshub/features/sftp/presentation/cubit/file_viewer_cubit.dart';
 import 'package:sshub/features/sftp/presentation/cubit/sftp_cubit.dart';
@@ -11,6 +14,15 @@ enum WorkspaceKind { terminal, files, fileViewer }
 sealed class WorkspaceSession {
   SshServer get server;
   WorkspaceKind get kind;
+
+  String get title => server.label;
+
+  IconData get icon => switch (kind) {
+    WorkspaceKind.terminal => LucideIcons.terminal,
+    WorkspaceKind.files => LucideIcons.folder,
+    WorkspaceKind.fileViewer => LucideIcons.fileText,
+  };
+
   Future<void> close();
 }
 
@@ -50,6 +62,9 @@ class FileViewerWorkspaceSession extends WorkspaceSession {
   final SftpCubit source;
   final RemoteFile file;
   FileViewerWorkspaceSession(this.cubit, this.source, this.file);
+
+  @override
+  String get title => file.name;
 
   @override
   SshServer get server => source.server;
